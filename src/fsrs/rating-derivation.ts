@@ -150,7 +150,8 @@ export class RatingDerivator {
       const repetitions = diag.repetitions.length;
       const accuracy = typeof input.accuracy === 'number' ? input.accuracy : 1.0 - (input.per ?? 0);
       const confidence = typeof input.confidence === 'number' ? input.confidence : 1.0;
-      const hesitationMs = input.latencyMs > 2000 ? input.latencyMs : 0;
+      // AyahAlignmentResult.latencyMs measures CPU alignment execution time, not reciter hesitation
+      const hesitationMs = 0;
 
       return {
         omissions,

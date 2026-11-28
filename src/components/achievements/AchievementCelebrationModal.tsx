@@ -75,6 +75,7 @@ export const AchievementCelebrationModal: React.FC<AchievementCelebrationModalPr
     if (!isUnlocked) return;
 
     let active = true;
+    let generatedUrl: string | null = null;
     const generate = async () => {
       setIsGenerating(true);
       try {
@@ -87,10 +88,13 @@ export const AchievementCelebrationModal: React.FC<AchievementCelebrationModalPr
           appName: 'باب الإتقان',
           categoryLabel,
         });
+        const url = URL.createObjectURL(blob);
         if (active) {
+          generatedUrl = url;
           setImageBlob(blob);
-          const url = URL.createObjectURL(blob);
           setImageUrl(url);
+        } else {
+          URL.revokeObjectURL(url);
         }
       } catch (err) {
         console.error('Failed to generate achievement PNG:', err);
@@ -103,7 +107,7 @@ export const AchievementCelebrationModal: React.FC<AchievementCelebrationModalPr
 
     return () => {
       active = false;
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      if (generatedUrl) URL.revokeObjectURL(generatedUrl);
     };
   }, [isUnlocked, definition, title, description, tierLabel, unlockedAt, categoryLabel]);
 

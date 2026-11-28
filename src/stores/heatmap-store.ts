@@ -16,8 +16,21 @@ import {
 } from '../fsrs/heatmap-analytics';
 import { getDatabase, QuranAyah, MemoryCard, ReviewLog, ReviewRating } from '../db';
 import { FSRSService } from '../fsrs/fsrs-service';
+import { FSRSScheduler } from '../fsrs/scheduler';
 import { SURAHS } from '../data/surahs';
 import corpusData from '../data/quran-corpus.json';
+
+export interface BatchReviewItem {
+  verseKey: string;
+  rating: ReviewRating;
+  metadata?: Partial<ReviewLog>;
+}
+
+export interface PersistedReviewEntry {
+  verseKey: string;
+  logId: string;
+  previousCard: MemoryCard | null;
+}
 
 export interface HeatmapStoreState {
   pageStats: Record<number, PageMemoryStats>;
@@ -53,6 +66,11 @@ export interface HeatmapStoreState {
   setFilterStatus: (status: MemoryStatusCategory | 'all') => void;
   setSearchQuery: (query: string) => void;
   recordReviewAndUpdate: (verseKey: string, rating: ReviewRating, metadata?: Partial<ReviewLog>) => Promise<void>;
+  recordBatchReviewsAndUpdate: (items: BatchReviewItem[]) => Promise<PersistedReviewEntry[]>;
+  replaceBatchReviewsAndUpdate: (
+    previousEntries: PersistedReviewEntry[],
+    items: BatchReviewItem[]
+  ) => Promise<PersistedReviewEntry[]>;
 }
 
 // Fallback empty initial summary
@@ -276,5 +294,63 @@ export const useHeatmapStore = create<HeatmapStoreState>((set, get) => ({
     if (get().selectedAyah?.verseKey === verseKey) {
       await get().selectAyah(verseKey);
     }
+  },
+
+  recordBatchReviewsAndUpdate: async (items: BatchReviewItem[]) => {
+    if (items.length === 0) return [];
+    const db = getDatabase();
+    const entries: PersistedReviewEntry[] = [];
+
+    for (const item of items) {
+      const cardId = FSRSScheduler.getCardId('ayah', item.verseKey);
+      const previousCard = (await db.memory_cards.get(cardId)) ?? null;
+      const meta = item.metadata ?? {};
+      const result = await FSRSService.recordAyahRecitation(db, {
+        targetId: item.verseKey,
+        targetType: 'ayah',
+        rating: item.rating,
+        recordingDurationMs: meta.recording_duration_ms,
+        inferenceDurationMs: meta.inference_duration_ms,
+        metrics: {
+          confidence: meta.alignment_confidence,
+          errorCount: meta.error_count,
+          errorPositions: meta.error_positions,
+        },
+        resultStatusOverride: meta.result_status,
+      });
+      entries.push({
+        verseKey: item.verseKey,
+        logId: result.reviewLog.log_id,
+        previousCard,
+      });
+    }
+
+    await get().loadHeatmapData();
+    const selectedKey = get().selectedAyah?.verseKey;
+    if (selectedKey && items.some((i) => i.verseKey === selectedKey)) {
+      await get().selectAyah(selectedKey);
+    }
+    return entries;
+  },
+
+  replaceBatchReviewsAndUpdate: async (
+    previousEntries: PersistedReviewEntry[],
+    items: BatchReviewItem[]
+  ) => {
+    const db = getDatabase();
+    if (previousEntries.length > 0) {
+      await db.transaction('rw', [db.memory_cards, db.review_logs], async () => {
+        for (const prev of previousEntries) {
+          await db.review_logs.delete(prev.logId);
+          const cardId = FSRSScheduler.getCardId('ayah', prev.verseKey);
+          if (prev.previousCard) {
+            await db.memory_cards.put(prev.previousCard);
+          } else {
+            await db.memory_cards.delete(cardId);
+          }
+        }
+      });
+    }
+    return get().recordBatchReviewsAndUpdate(items);
   },
 }));

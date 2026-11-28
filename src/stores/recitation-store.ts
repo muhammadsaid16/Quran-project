@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { WordAlignmentResult, WordRecitationStatus } from '@/alignment/types';
 import { useAchievementStore } from '@/stores/achievement-store';
+import type { PersistedReviewEntry } from '@/stores/heatmap-store';
+
+export interface SessionPersistenceState {
+  rating: FSRSRating;
+  entries: PersistedReviewEntry[];
+}
 
 export type RecitationStatus =
   | 'idle'
@@ -42,6 +48,8 @@ interface RecitationState {
   /** Real acoustic recognition confidence 0-100, or null when the decoder exposes none. */
   recognitionConfidence: number | null;
   lastFsrsRating: FSRSRating | null;
+  lastDurationMs: number;
+  sessionPersistence: SessionPersistenceState | null;
   errorMessage: string | null;
 
   // Word-level alignment & error highlighting for visual review
@@ -79,6 +87,8 @@ interface RecitationState {
   setAlignmentAccuracy: (score: number) => void;
   setRecognitionConfidence: (score: number | null) => void;
   setLastFsrsRating: (rating: FSRSRating | null) => void;
+  setLastDurationMs: (durationMs: number) => void;
+  setSessionPersistence: (persistence: SessionPersistenceState | null) => void;
   setErrorMessage: (msg: string | null) => void;
 
   setEvaluatedWords: (
@@ -111,6 +121,8 @@ export const useRecitationStore = create<RecitationState>((set) => ({
   alignmentAccuracy: 0,
   recognitionConfidence: null,
   lastFsrsRating: null,
+  lastDurationMs: 0,
+  sessionPersistence: null,
   errorMessage: null,
 
   evaluatedWords: [],
@@ -140,6 +152,8 @@ export const useRecitationStore = create<RecitationState>((set) => ({
   setAlignmentAccuracy: (alignmentAccuracy) => set({ alignmentAccuracy }),
   setRecognitionConfidence: (recognitionConfidence) => set({ recognitionConfidence }),
   setLastFsrsRating: (lastFsrsRating) => set({ lastFsrsRating }),
+  setLastDurationMs: (lastDurationMs) => set({ lastDurationMs }),
+  setSessionPersistence: (sessionPersistence) => set({ sessionPersistence }),
   setErrorMessage: (errorMessage) => set({ errorMessage }),
 
   setEvaluatedWords: (words, surahNumber, ayahNumber) =>
@@ -184,6 +198,8 @@ export const useRecitationStore = create<RecitationState>((set) => ({
       wordStatusMap: {},
       recognizedText: '',
       referenceText: '',
+      lastDurationMs: 0,
+      sessionPersistence: null,
       isReviewOpen: false,
     }),
 
@@ -209,6 +225,8 @@ export const useRecitationStore = create<RecitationState>((set) => ({
       alignmentAccuracy: 0,
       recognitionConfidence: null,
       lastFsrsRating: null,
+      lastDurationMs: 0,
+      sessionPersistence: null,
       errorMessage: null,
       evaluatedWords: [],
       wordStatusMap: {},

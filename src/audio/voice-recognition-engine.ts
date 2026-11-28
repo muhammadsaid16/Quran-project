@@ -48,6 +48,7 @@ export class VoiceRecognitionEngine {
   private streamStartTime = 0;
   private totalSamplesStreamed = 0;
   private recordedAudioChunks: Float32Array[] = [];
+  private initPromise: Promise<void> | null = null;
 
   public getRecordedAudio(): Float32Array {
     const totalLength = this.recordedAudioChunks.reduce((acc, c) => acc + c.length, 0);
@@ -102,29 +103,38 @@ export class VoiceRecognitionEngine {
     if (this.status === 'ready' || this.status === 'recording') {
       return;
     }
+    if (this.status === 'initializing' && this.initPromise) {
+      return this.initPromise;
+    }
 
     this.setStatus('initializing');
 
-    try {
-      // Determine if running in browser or Node
-      const isBrowser =
-        typeof window !== 'undefined' && typeof window.document !== 'undefined';
+    this.initPromise = (async () => {
+      try {
+        // Determine if running in browser or Node
+        const isBrowser =
+          typeof window !== 'undefined' && typeof window.document !== 'undefined';
 
-      if (!isBrowser) {
-        // Node / Headless Environment
-        await this.initDirectEngine();
-      } else {
-        // Browser Environment: Direct WebAssembly Engine
-        await this.initBrowserWasm();
+        if (!isBrowser) {
+          // Node / Headless Environment
+          await this.initDirectEngine();
+        } else {
+          // Browser Environment: Direct WebAssembly Engine
+          await this.initBrowserWasm();
+        }
+
+        this.setStatus('ready');
+      } catch (err) {
+        this.setStatus('error');
+        const error = err instanceof Error ? err : new Error(String(err));
+        this.callbacks.onError?.(error);
+        throw error;
+      } finally {
+        this.initPromise = null;
       }
+    })();
 
-      this.setStatus('ready');
-    } catch (err) {
-      this.setStatus('error');
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.callbacks.onError?.(error);
-      throw error;
-    }
+    return this.initPromise;
   }
 
   /**
@@ -178,6 +188,7 @@ export class VoiceRecognitionEngine {
     const mod = await initASRModule();
 
     const MODEL_CACHE_KEY = 'quran_zipformer_v3.2_model';
+    const CDN_MODEL_CACHE_KEY = 'quran_zipformer_v3.1_cdn_model';
     const EXPECTED_MODEL_SIZE = 72705392;
     const CHUNKS_COUNT = 5;
 
@@ -216,6 +227,13 @@ export class VoiceRecognitionEngine {
           )
         );
 
+        const totalChunkBytes = chunkResponses.reduce((sum, c) => sum + c.byteLength, 0);
+        if (totalChunkBytes !== EXPECTED_MODEL_SIZE) {
+          throw new Error(
+            `Assembled model chunk size mismatch: expected ${EXPECTED_MODEL_SIZE}, got ${totalChunkBytes}`
+          );
+        }
+
         // Concatenate chunks in memory
         const fullModel = new Uint8Array(EXPECTED_MODEL_SIZE);
         let offset = 0;
@@ -224,7 +242,7 @@ export class VoiceRecognitionEngine {
           offset += chunk.byteLength;
         }
 
-        if (fullModel.byteLength === EXPECTED_MODEL_SIZE) {
+        if (offset === EXPECTED_MODEL_SIZE) {
           if (typeof caches !== 'undefined') {
             try {
               const cache = await caches.open('quran-models-cache-v2');
@@ -255,7 +273,18 @@ export class VoiceRecognitionEngine {
         }
       } catch {}
 
-      // 4. Fallback to external CDN
+      // 4. Fallback to external CDN (check CDN cache first)
+      if (typeof caches !== 'undefined') {
+        try {
+          const cache = await caches.open('quran-models-cache-v2');
+          const cdnHit = await cache.match(CDN_MODEL_CACHE_KEY);
+          if (cdnHit) {
+            const buf = await cdnHit.arrayBuffer();
+            if (buf.byteLength > 0) return buf;
+          }
+        } catch {}
+      }
+
       const cdnUrl =
         'https://huggingface.co/Ahmedhodzic/zipformer_p-arabic-v3-web/resolve/main/zipformer_p_arabic_v3.1.int8.onnx';
       const cdnResp = await fetch(cdnUrl);
@@ -266,7 +295,9 @@ export class VoiceRecognitionEngine {
       if (typeof caches !== 'undefined') {
         try {
           const cache = await caches.open('quran-models-cache-v2');
-          await cache.put(MODEL_CACHE_KEY, new Response(cdnBuf));
+          const key =
+            cdnBuf.byteLength === EXPECTED_MODEL_SIZE ? MODEL_CACHE_KEY : CDN_MODEL_CACHE_KEY;
+          await cache.put(key, new Response(cdnBuf));
         } catch {}
       }
       return cdnBuf;
@@ -319,6 +350,24 @@ export class VoiceRecognitionEngine {
     });
   }
 
+  private cleanupAudioResources(): void {
+    if (this.workletNode) {
+      try {
+        this.workletNode.port.onmessage = null;
+        this.workletNode.disconnect();
+      } catch {}
+      this.workletNode = null;
+    }
+    if (this.mediaStream) {
+      this.mediaStream.getTracks().forEach((track) => track.stop());
+      this.mediaStream = null;
+    }
+    if (this.audioContext) {
+      this.audioContext.close().catch(() => {});
+      this.audioContext = null;
+    }
+  }
+
   /**
    * Start live microphone recording via AudioWorklet
    * Can accept an existing MediaStream already requested directly by user gesture
@@ -326,6 +375,11 @@ export class VoiceRecognitionEngine {
   public async startRecording(existingStream?: MediaStream): Promise<void> {
     if (typeof window === 'undefined' || !navigator.mediaDevices) {
       throw new Error('Microphone recording is only available in a browser environment');
+    }
+
+    // Release any prior audio pipeline if still active
+    if (this.status === 'recording' || this.mediaStream || this.audioContext || this.workletNode) {
+      this.cleanupAudioResources();
     }
 
     // 1. Immediately request/bind microphone access within active user gesture
@@ -372,8 +426,11 @@ export class VoiceRecognitionEngine {
         type: 'application/javascript',
       });
       const workletUrl = URL.createObjectURL(workletBlob);
-      await this.audioContext.audioWorklet.addModule(workletUrl);
-      URL.revokeObjectURL(workletUrl);
+      try {
+        await this.audioContext.audioWorklet.addModule(workletUrl);
+      } finally {
+        URL.revokeObjectURL(workletUrl);
+      }
 
       // 4. Connect Audio graph
       const source = this.audioContext.createMediaStreamSource(this.mediaStream);
@@ -450,6 +507,7 @@ export class VoiceRecognitionEngine {
 
       source.connect(this.workletNode);
     } catch (err) {
+      this.cleanupAudioResources();
       this.setStatus('error');
       const error = err instanceof Error ? err : new Error(String(err));
       this.callbacks.onError?.(error);

@@ -100,8 +100,8 @@ export class TasmeeEngine {
     } else {
       // Browser environment (WASM dynamic loader)
       const dynamicImport = new Function('url', 'return import(url)');
-      const { initASRModule, createOfflineRecognizer } = await dynamicImport('/sherpa-wasm/index.js');
-      await initASRModule();
+      const { initASRModule, OfflineRecognizer } = await dynamicImport('/sherpa-wasm/index.js');
+      const mod = await initASRModule();
 
       const modelUrl = this.config.modelPath.startsWith('/')
         ? this.config.modelPath
@@ -110,20 +110,46 @@ export class TasmeeEngine {
         ? this.config.tokensPath
         : `/${this.config.tokensPath}`;
 
-      this.recognizer = createOfflineRecognizer({
-        featConfig: {
-          sampleRate: this.config.sampleRate,
-          featureDim: 80,
-        },
-        modelConfig: {
-          nemoCtc: {
-            model: modelUrl,
+      const [modelResp, tokensResp] = await Promise.all([
+        fetch(modelUrl),
+        fetch(tokensUrl),
+      ]);
+      if (!modelResp.ok || (modelResp.headers.get('content-type') || '').includes('text/html')) {
+        throw new Error(`Failed to fetch Tasmee model from ${modelUrl} (${modelResp.status})`);
+      }
+      if (!tokensResp.ok || (tokensResp.headers.get('content-type') || '').includes('text/html')) {
+        throw new Error(`Failed to fetch Tasmee tokens from ${tokensUrl} (${tokensResp.status})`);
+      }
+
+      const [modelBuf, tokensTxt] = await Promise.all([
+        modelResp.arrayBuffer(),
+        tokensResp.text(),
+      ]);
+
+      try { mod.FS_unlink('/fastconformer.onnx'); } catch {}
+      try { mod.FS_unlink('/fastconformer_tokens.txt'); } catch {}
+
+      mod.FS_createDataFile('/', 'fastconformer.onnx', new Uint8Array(modelBuf), true, true, true);
+      mod.FS_createDataFile('/', 'fastconformer_tokens.txt', new TextEncoder().encode(tokensTxt), true, true, true);
+
+      this.recognizer = new OfflineRecognizer(
+        {
+          featConfig: {
+            sampleRate: this.config.sampleRate,
+            featureDim: 80,
           },
-          tokens: tokensUrl,
-          numThreads: 1,
-          provider: 'cpu',
+          modelConfig: {
+            nemoCtc: {
+              model: '/fastconformer.onnx',
+            },
+            tokens: '/fastconformer_tokens.txt',
+            numThreads: this.config.numThreads,
+            provider: 'cpu',
+            debug: 0,
+          },
         },
-      });
+        mod
+      );
       this.isInitialized = true;
     }
   }

@@ -45,7 +45,7 @@ export default function RootLayout({
         />
         <link
           rel="preload"
-          href="/fonts/UthmanicHafs1_Ver09.woff2"
+          href="/fonts/UthmanicHafs1_Ver09_fixed.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"
@@ -64,7 +64,8 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <Header />
-        <main className="w-full">{children}</main>
+        <a className="skip-link" href="#main-content">الانتقال إلى المحتوى</a>
+        <main id="main-content" className="w-full pb-20 lg:pb-0">{children}</main>
 
         {/* PWA Service Worker Registration (production only) */}
         <ServiceWorkerRegistrar />

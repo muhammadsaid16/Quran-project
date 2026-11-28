@@ -1,9 +1,16 @@
 const CACHE_NAME = 'quran-cognitive-os-v4';
+const PRESERVED_CACHES = new Set([
+  CACHE_NAME,
+  'quran-cognitive-os-v2',
+  'quran-models-cache-v2',
+]);
+
 const PRECACHE_ASSETS = [
   '/',
   '/manifest.webmanifest',
   '/icons/icon-192x192.svg',
   '/icons/icon-512x512.svg',
+  '/fonts/UthmanicHafs1_Ver09_fixed.woff2',
   '/fonts/UthmanicHafs1_Ver09.woff2',
   '/fonts/UthmanTN1_Ver10.woff2',
   '/fonts/UthmanTN1B_Ver10.woff2',
@@ -23,7 +30,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (!PRESERVED_CACHES.has(key)) {
             return caches.delete(key);
           }
         })
@@ -43,7 +50,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for fonts and static assets, Network-first / Stale-while-revalidate for navigation
+  // Cache-first for fonts and static assets
   if (
     url.origin === self.origin &&
     (url.pathname.startsWith('/_next/static/') ||
@@ -55,13 +62,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         if (cachedResponse) return cachedResponse;
-        return fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
-          }
-          return networkResponse;
-        });
+        return fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseClone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            }
+            return networkResponse;
+          })
+          .catch(() => {
+            return new Response('', { status: 504, statusText: 'Offline asset unavailable' });
+          });
       })
     );
     return;
@@ -97,11 +108,15 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => {
-          // If offline and not in cache, fallback to root if navigation
+        .catch(async () => {
+          // If offline and not in cache, fallback to root for navigation or valid error Response otherwise
           if (request.mode === 'navigate') {
-            return caches.match('/');
+            return (
+              (await caches.match('/')) ||
+              new Response('Offline', { status: 503, statusText: 'Offline' })
+            );
           }
+          return Response.error();
         });
 
       return cached || networked;

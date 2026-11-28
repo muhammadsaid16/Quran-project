@@ -3,10 +3,41 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useHeatmapStore } from '@/stores/heatmap-store';
 import { useSessionStore } from '@/stores/session-store';
-import { useActiveRecallStore } from '@/stores/active-recall-store';
+import { useActiveRecallStore, AyahTarget } from '@/stores/active-recall-store';
 import { toArabicNumerals } from '@/components/mushaf/AyahMarker';
 import { SURAHS } from '@/data/surahs';
+import corpusData from '@/data/quran-corpus.json';
 import { AyahMemoryStatus, MemoryStatusCategory } from '@/fsrs/heatmap-analytics';
+
+const GLOBAL_AYAH_BY_KEY = new Map<string, number>(
+  ((corpusData.ayahs || []) as Array<{ id: number; verse_key: string }>).map((a) => [
+    a.verse_key,
+    a.id,
+  ])
+);
+
+function buildAyahTarget(ayah: AyahMemoryStatus): AyahTarget {
+  const surahNameArabic =
+    SURAHS.find((s) => s.number === ayah.surah)?.nameArabic || `سورة ${ayah.surah}`;
+  const firstWord = ayah.textUthmani.trim().split(/\s+/)[0] || undefined;
+  const dueReason = ayah.hasCard
+    ? ayah.lapses > 0
+      ? `تحتاج تثبيت (${toArabicNumerals(ayah.lapses)} تعثرات • R = ${toArabicNumerals(Math.round(ayah.retrievability))}٪)`
+      : `مراجعة مستهدفة (R = ${toArabicNumerals(Math.round(ayah.retrievability))}٪)`
+    : 'مراجعة مستهدفة من خريطة الذاكرة';
+
+  return {
+    ayahNumber: ayah.ayah,
+    globalAyahNumber: GLOBAL_AYAH_BY_KEY.get(ayah.verseKey) ?? ayah.ayah,
+    surahNumber: ayah.surah,
+    surahNameArabic,
+    textUthmani: ayah.textUthmani,
+    pageNumber: ayah.page,
+    juzNumber: ayah.juz,
+    firstWord,
+    dueReason,
+  };
+}
 import {
   Activity,
   Filter,
@@ -54,8 +85,8 @@ export const MemoryHeatmapView: React.FC = () => {
     setSearchQuery,
   } = useHeatmapStore();
 
-  const { setCurrentPage, setActiveView } = useSessionStore();
-  const { startRecallSession, setCurrentAyah } = useActiveRecallStore();
+  const { setCurrentPage, setCurrentSurah, setActiveView } = useSessionStore();
+  const { startRecallSession, setCurrentAyah, setRetentionQueue } = useActiveRecallStore();
 
   const [activeTab, setActiveTab] = useState<'pages' | 'surahs' | 'weakest'>('pages');
   const [pageAyahFilter, setPageAyahFilter] = useState<'forgotten' | 'all'>('forgotten');
@@ -124,31 +155,54 @@ export const MemoryHeatmapView: React.FC = () => {
   });
 
   const handleLaunchPageReview = (pageNumber: number) => {
+    const pageStat = pageStats[pageNumber];
     setCurrentPage(pageNumber);
+    if (pageStat?.surahNumbers?.[0]) {
+      setCurrentSurah(pageStat.surahNumbers[0]);
+    }
     startRecallSession('retention');
+
+    if (pageStat && pageStat.ayahStatuses.length > 0) {
+      const priorityAyahs = pageStat.ayahStatuses.filter(
+        (a) =>
+          a.lapses > 0 ||
+          a.status === 'high_risk' ||
+          a.status === 'review_due' ||
+          (a.hasCard && a.retrievability < 90)
+      );
+      const chosen = priorityAyahs.length > 0 ? priorityAyahs : pageStat.ayahStatuses;
+      setRetentionQueue(chosen.map(buildAyahTarget));
+    }
+
     setActiveView('mushaf');
   };
 
   const handleLaunchAyahReview = (ayah: AyahMemoryStatus) => {
+    const primaryTarget = buildAyahTarget(ayah);
+    const pageStat = pageStats[ayah.page];
+    const siblingTargets = pageStat
+      ? pageStat.ayahStatuses
+          .filter(
+            (a) =>
+              a.verseKey !== ayah.verseKey &&
+              (a.lapses > 0 || a.status === 'high_risk' || a.status === 'review_due')
+          )
+          .map(buildAyahTarget)
+      : [];
+
     setCurrentPage(ayah.page);
-    setCurrentAyah({
-      ayahNumber: ayah.ayah,
-      globalAyahNumber: ayah.ayah,
-      surahNumber: ayah.surah,
-      surahNameArabic: SURAHS.find((s) => s.number === ayah.surah)?.nameArabic || `سورة ${ayah.surah}`,
-      textUthmani: ayah.textUthmani,
-      pageNumber: ayah.page,
-      juzNumber: ayah.juz,
-    });
+    setCurrentSurah(ayah.surah);
     startRecallSession('retention');
+    setRetentionQueue([primaryTarget, ...siblingTargets]);
+    setCurrentAyah(primaryTarget);
     setActiveView('mushaf');
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4 py-6 space-y-6 select-none" dir="rtl">
+    <div className="mx-auto w-full max-w-[1380px] select-none space-y-8 px-4 py-8 sm:px-6 lg:py-10" dir="rtl">
       
       {/* Top Header & Analytics Metrics Rollup */}
-      <div className="bg-mushaf-surface dark:bg-darkMushaf-card border border-mushaf-border dark:border-darkMushaf-border rounded-2xl p-5 shadow-sm space-y-5">
+      <div className="surface-panel space-y-5 rounded-[26px] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-mushaf-border/60 dark:border-darkMushaf-border">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-mushaf-emerald/10 text-mushaf-emerald dark:text-darkMushaf-emerald border border-mushaf-emerald/20 mb-2">
@@ -360,8 +414,28 @@ export const MemoryHeatmapView: React.FC = () => {
               </select>
             </div>
 
+            {/* Fast priority filters */}
+            <div className="flex items-center gap-1.5 text-xs font-arabic" aria-label="فلاتر سريعة">
+              <span className="text-[11px] text-mushaf-ink-muted">أولوية سريعة:</span>
+              {([
+                ['review_due', 'مستحق اليوم'],
+                ['high_risk', 'بؤر الضعف'],
+                ['all', 'كل الصفحات'],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setFilterStatus(value)}
+                  aria-pressed={filterStatus === value}
+                  className={`min-h-9 rounded-lg border px-2.5 text-[11px] font-bold transition-colors ${filterStatus === value ? 'border-mushaf-emerald bg-mushaf-emerald text-white dark:bg-darkMushaf-emerald' : 'border-mushaf-border bg-mushaf-parchment text-mushaf-ink-muted hover:border-mushaf-gold hover:text-mushaf-ink dark:border-darkMushaf-border dark:bg-darkMushaf-surface dark:hover:text-darkMushaf-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
             {/* Status Filter */}
-            <div className="flex items-center gap-1.5 mr-auto text-xs font-arabic">
+            <div className="mr-auto flex items-center gap-1.5 text-xs font-arabic">
               <span className="text-[11px] text-mushaf-ink-muted">الحالة:</span>
               {(['all', 'mastered', 'review_due', 'high_risk', 'new'] as const).map((st) => {
                 const labels = {
@@ -662,6 +736,9 @@ export const MemoryHeatmapView: React.FC = () => {
                         return (
                           <div
                             key={a.verseKey}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`فتح الآية ${toArabicNumerals(a.ayah)} في المصحف`}
                             onClick={() => {
                               setCurrentPage(a.page);
                               setCurrentAyah({
@@ -675,8 +752,14 @@ export const MemoryHeatmapView: React.FC = () => {
                               });
                               setActiveView('mushaf');
                             }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' || event.key === ' ') {
+                                event.preventDefault();
+                                event.currentTarget.click();
+                              }
+                            }}
                             title="انقر لفتح هذه الآية في المصحف الشريف"
-                            className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 text-xs font-arabic active:scale-[0.99] hover:shadow-md hover:border-mushaf-gold ${
+                            className={`p-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 text-xs font-arabic active:scale-[0.99] hover:shadow-md hover:border-mushaf-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mushaf-gold focus-visible:ring-offset-2 ${
                               isStumbled
                                 ? 'bg-red-50/60 hover:bg-red-100/70 dark:bg-red-950/20 dark:hover:bg-red-950/40 border-red-500/30'
                                 : 'bg-mushaf-parchment hover:bg-mushaf-gold/15 dark:bg-darkMushaf-surface border-mushaf-border dark:border-darkMushaf-border'

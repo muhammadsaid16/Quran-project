@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useSessionStore } from '@/stores/session-store';
 import { getScopeAyahs, buildAyahQuiz, AyahItem, RandomAyahQuiz } from '@/data/random-ayah-test';
 import { SURAHS } from '@/data/surahs';
+import { MEDINA_PAGES } from '@/data/medina-pages';
 import {
   Shuffle,
   Eye,
@@ -25,9 +26,9 @@ export const RandomAyahTestView: React.FC = () => {
 
   const [scope, setScope] = useState<'page' | 'surah' | 'juz' | 'all'>('page');
 
-  // Derive current Juz from page number (Medina standard: ~20 pages per juz)
+  // Derive canonical Juz from MEDINA_PAGES metadata
   const currentJuz = useMemo(() => {
-    return Math.min(30, Math.max(1, Math.ceil(currentPage / 20)));
+    return MEDINA_PAGES[currentPage]?.juzNumber ?? Math.min(30, Math.max(1, Math.ceil(currentPage / 20)));
   }, [currentPage]);
 
   // Mastered set of ayah verse_keys in this session
@@ -43,10 +44,14 @@ export const RandomAyahTestView: React.FC = () => {
   // Score stats
   const [streak, setStreak] = useState(0);
 
+  const scopedSurah = scope === 'surah' ? currentSurah : 0;
+  const scopedPage = scope === 'page' ? currentPage : 0;
+  const scopedJuz = scope === 'juz' ? currentJuz : 0;
+
   // Get full pool for selected scope
   const pool = useMemo(() => {
-    return getScopeAyahs(scope, currentSurah, currentPage, currentJuz);
-  }, [scope, currentSurah, currentPage, currentJuz]);
+    return getScopeAyahs(scope, scopedSurah, scopedPage, scopedJuz);
+  }, [scope, scopedSurah, scopedPage, scopedJuz]);
 
   // Remaining un-mastered ayahs in the current pool
   const remainingAyahs = useMemo(() => {
@@ -66,12 +71,12 @@ export const RandomAyahTestView: React.FC = () => {
     setCurrentQuiz(buildAyahQuiz(chosen));
   };
 
-  // Reset session when scope or target page/surah changes
+  // Reset session only when the active scope pool actually changes
   useEffect(() => {
     setCompletedVerseKeys(new Set());
     setStreak(0);
     pickNextRandomAyah(pool);
-  }, [scope, currentSurah, currentPage, pool]);
+  }, [pool]);
 
   const handleCorrect = () => {
     if (!currentQuiz) return;

@@ -44,7 +44,10 @@ export interface DownloadProgress {
 }
 
 export const CACHE_NAME = 'quran-cognitive-os-v2';
-export const OFFLINE_INSTALLED_STORAGE_KEY = 'babalitqan_offline_installed_v2';
+export const MODELS_CACHE_NAME = 'quran-models-cache-v2';
+export const ZIPFORMER_MODEL_CACHE_KEY = 'quran_zipformer_v3.2_model';
+export const ZIPFORMER_EXPECTED_SIZE = 72705392;
+export const OFFLINE_INSTALLED_STORAGE_KEY = 'babalitqan_offline_installed_v3';
 
 // 29 Word audio files for Surah Al-Fatiha from Quran.com CDN
 const FATIHA_WORD_COUNTS = [4, 4, 2, 3, 4, 3, 9];
@@ -67,23 +70,43 @@ FATIHA_WORD_COUNTS.forEach((count, ayahIdx) => {
 export const OFFLINE_PACKAGE_CATEGORIES: OfflinePackageCategory[] = [
   {
     id: 'ai_model',
-    title: 'نموذج الذكاء الاصطناعي الصوتي (FastConformer ASR)',
+    title: 'نموذج الذكاء الاصطناعي الصوتي (Zipformer INT8 ASR)',
     subtitle: 'محرك التسميع والتعرف على التلاوة القرآنية',
     description:
-      'نموذج شبكة عصبية هجينة عالي الدقة يعمل محلياً بالكامل لتحويل التلاوة الصوتية مباشرة إلى نص عربي مشكول دون إرسال أي صوت لخوادم خارجية، مع خصوصية تامة وسرعة استجابة فائقة.',
-    sizeMB: 83.0,
-    sizeBytes: 86995970,
+      'نموذج شبكة عصبية مضغوط (INT8) يعمل محلياً بالكامل لتحويل التلاوة الصوتية مباشرة إلى فونيمات ونص قرآني دون إرسال أي صوت لخوادم خارجية، مع خصوصية تامة وسرعة استجابة فائقة.',
+    sizeMB: 69.3,
+    sizeBytes: 72707738,
     badge: 'نموذج الذكاء الاصطناعي',
     icon: 'brain',
     files: [
       {
-        url: '/models/fastconformer/qurankarim-fastconformer-mixed.onnx',
-        expectedSize: 86983112,
-        label: 'نموذج FastConformer المشكول (ONNX)',
+        url: '/models/zipformer_parts/chunk_0.bin',
+        expectedSize: 15728640,
+        label: 'نموذج Zipformer INT8 (الجزء 1/5)',
       },
       {
-        url: '/models/fastconformer/tokens.txt',
-        expectedSize: 12858,
+        url: '/models/zipformer_parts/chunk_1.bin',
+        expectedSize: 15728640,
+        label: 'نموذج Zipformer INT8 (الجزء 2/5)',
+      },
+      {
+        url: '/models/zipformer_parts/chunk_2.bin',
+        expectedSize: 15728640,
+        label: 'نموذج Zipformer INT8 (الجزء 3/5)',
+      },
+      {
+        url: '/models/zipformer_parts/chunk_3.bin',
+        expectedSize: 15728640,
+        label: 'نموذج Zipformer INT8 (الجزء 4/5)',
+      },
+      {
+        url: '/models/zipformer_parts/chunk_4.bin',
+        expectedSize: 9790832,
+        label: 'نموذج Zipformer INT8 (الجزء 5/5)',
+      },
+      {
+        url: '/models/tokens.txt',
+        expectedSize: 2346,
         label: 'قاموس الرموز والحروف الصوتية (Tokens)',
       },
     ],
@@ -145,8 +168,8 @@ export const OFFLINE_PACKAGE_CATEGORIES: OfflinePackageCategory[] = [
     subtitle: 'مجمع الملك فهد لطباعة المصحف الشريف بالمدينة النبوية',
     description:
       'حزمة الخطوط الرسمية المعتمدة لطباعة مصحف المدينة برواية حفص عن عاصم، متضمنة جميع علامات الوقف وضبط التجويد وتراكيب الحركات العثمانية دون تشويه أو تقطع.',
-    sizeMB: 0.45,
-    sizeBytes: 445368,
+    sizeMB: 0.51,
+    sizeBytes: 537160,
     badge: 'الرسم العثماني',
     icon: 'type',
     files: [
@@ -154,6 +177,11 @@ export const OFFLINE_PACKAGE_CATEGORIES: OfflinePackageCategory[] = [
         url: '/fonts/UthmanicHafs1_Ver09_fixed.woff2',
         expectedSize: 90788,
         label: 'خط حفص العثماني المعدل المعتمد',
+      },
+      {
+        url: '/fonts/UthmanicHafs1_Ver09.woff2',
+        expectedSize: 91792,
+        label: 'خط حفص العثماني القياسي',
       },
       {
         url: '/fonts/AmiriQuran-Regular.woff2',
@@ -260,14 +288,15 @@ export async function isOfflinePackageCached(): Promise<boolean> {
     // Ignore storage errors
   }
 
-  // Verification path: check if cache contains the FastConformer model
+  // Verification path: check if assembled Zipformer model or chunks exist in CacheStorage
   if (typeof caches !== 'undefined') {
     try {
+      const modelsCache = await caches.open(MODELS_CACHE_NAME);
+      const modelHit = await modelsCache.match(ZIPFORMER_MODEL_CACHE_KEY);
       const cache = await caches.open(CACHE_NAME);
-      const match = await cache.match(
-        '/models/fastconformer/qurankarim-fastconformer-mixed.onnx'
-      );
-      if (match) {
+      const chunkHit = await cache.match('/models/zipformer_parts/chunk_0.bin');
+      const tokensHit = await cache.match('/models/tokens.txt');
+      if (modelHit || (chunkHit && tokensHit)) {
         try {
           localStorage.setItem(OFFLINE_INSTALLED_STORAGE_KEY, 'true');
         } catch {
@@ -303,6 +332,7 @@ export async function downloadAndCacheOfflinePackage(
 
   const cache = typeof caches !== 'undefined' ? await caches.open(CACHE_NAME) : null;
   const completedCategories: string[] = [];
+  const zipformerChunkBuffers: Uint8Array[] = [];
   let downloadedBytes = 0;
 
   for (const category of OFFLINE_PACKAGE_CATEGORIES) {
@@ -403,6 +433,11 @@ export async function downloadAndCacheOfflinePackage(
           downloadedBytes += blob.size;
         }
 
+        // Keep Zipformer chunks to pre-assemble the runtime cache entry
+        if (file.url.startsWith('/models/zipformer_parts/chunk_')) {
+          zipformerChunkBuffers.push(new Uint8Array(await blob.arrayBuffer()));
+        }
+
         // Save into Cache Storage
         if (cache) {
           await cache.put(
@@ -423,6 +458,26 @@ export async function downloadAndCacheOfflinePackage(
         console.error(`[Offline Installer] Error caching ${file.url}:`, err);
         throw err;
       }
+    }
+
+    // Assemble Zipformer chunks into the exact cache key read by VoiceRecognitionEngine
+    if (category.id === 'ai_model' && typeof caches !== 'undefined') {
+      const totalSize = zipformerChunkBuffers.reduce((sum, c) => sum + c.byteLength, 0);
+      if (totalSize === ZIPFORMER_EXPECTED_SIZE) {
+        const assembled = new Uint8Array(ZIPFORMER_EXPECTED_SIZE);
+        let offset = 0;
+        for (const chunk of zipformerChunkBuffers) {
+          assembled.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        try {
+          const modelsCache = await caches.open(MODELS_CACHE_NAME);
+          await modelsCache.put(ZIPFORMER_MODEL_CACHE_KEY, new Response(assembled.buffer));
+        } catch (err) {
+          console.warn('[Offline Installer] Failed to write assembled model cache:', err);
+        }
+      }
+      zipformerChunkBuffers.length = 0;
     }
 
     completedCategories.push(category.id);
@@ -465,11 +520,14 @@ export async function clearOfflinePackage(): Promise<void> {
           url.pathname.startsWith('/models/') ||
           url.pathname.startsWith('/sherpa-wasm/') ||
           url.pathname.startsWith('/fonts/') ||
+          url.pathname.startsWith('/audio-processors/') ||
           url.hostname === 'audio.qurancdn.com'
         ) {
           await cache.delete(req);
         }
       }
+      const modelsCache = await caches.open(MODELS_CACHE_NAME);
+      await modelsCache.delete(ZIPFORMER_MODEL_CACHE_KEY);
     } catch (err) {
       console.warn('[Offline Installer] Cache clear error:', err);
     }

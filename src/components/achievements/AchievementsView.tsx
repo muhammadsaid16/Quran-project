@@ -68,7 +68,7 @@ export const AchievementsView: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 space-y-8 select-none" dir="rtl">
+    <div className="mx-auto w-full max-w-[1180px] select-none space-y-8 px-4 py-8 sm:px-6 lg:py-10" dir="rtl">
       {/* Header & Category Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -81,7 +81,7 @@ export const AchievementsView: React.FC = () => {
             <span>انقر على أي وسام للمعاينة أو المشاركة كصورة PNG</span>
           </p>
         </div>
-        <div className="flex flex-wrap gap-1 text-xs border rounded-xl border-mushaf-border dark:border-darkMushaf-border p-1 bg-mushaf-surface dark:bg-darkMushaf-card">
+        <div className="surface-panel flex flex-wrap gap-1 rounded-2xl p-1 text-xs">
           <FilterChip label="الكل" active={activeCategory === 'all'} onClick={() => setActiveCategory('all')} />
           {(['memorization', 'consistency', 'accuracy', 'completion', 'special'] as AchievementCategory[]).map((cat) => (
             <FilterChip

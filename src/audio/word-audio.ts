@@ -30,6 +30,9 @@ export function getWordAudioUrl(surah: number, ayah: number, wordIndex: number):
  */
 export function stopWordAudio(): void {
   if (activeAudio) {
+    activeAudio.onplay = null;
+    activeAudio.onended = null;
+    activeAudio.onerror = null;
     activeAudio.pause();
     activeAudio.currentTime = 0;
     activeAudio.src = '';
@@ -73,6 +76,17 @@ export function playWordAudio(
     try {
       const audio = new Audio(audioUrl);
       activeAudio = audio;
+      let fallbackTriggered = false;
+
+      const triggerFallback = () => {
+        if (fallbackTriggered || activeAudio !== audio) return;
+        fallbackTriggered = true;
+        audio.onplay = null;
+        audio.onended = null;
+        audio.onerror = null;
+        activeAudio = null;
+        playSpeechSynthesisFallback(wordText, callbacks);
+      };
 
       audio.onplay = () => {
         callbacks?.onPlay?.();
@@ -85,15 +99,9 @@ export function playWordAudio(
         callbacks?.onEnded?.();
       };
 
-      audio.onerror = () => {
-        // Fallback to Web Speech API
-        playSpeechSynthesisFallback(wordText, callbacks);
-      };
+      audio.onerror = triggerFallback;
 
-      audio.play().catch(() => {
-        // Autoplay blocked or network error -> fallback to speech synthesis
-        playSpeechSynthesisFallback(wordText, callbacks);
-      });
+      audio.play().catch(triggerFallback);
 
       resolve(cleanup);
     } catch {

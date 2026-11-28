@@ -19,6 +19,7 @@ interface SessionState {
 
   // Actions
   setTheme: (theme: ThemeMode) => void;
+  initializeFromStorage: () => void;
   setFontSize: (fontSize: MushafFontSize) => void;
   setActiveView: (view: ViewMode) => void;
   setCurrentPage: (page: number) => void;
@@ -54,13 +55,35 @@ export const useSessionStore = create<SessionState>((set) => ({
       }
     }
   },
+  initializeFromStorage: () => {
+    if (typeof window === 'undefined') return;
+    const storedPage = Number(window.localStorage.getItem('bab-al-itqan:last-page'));
+    const storedSurah = Number(window.localStorage.getItem('bab-al-itqan:last-surah'));
+    set({
+      ...(Number.isInteger(storedPage) && storedPage >= 1 && storedPage <= 604
+        ? { currentPage: storedPage }
+        : {}),
+      ...(Number.isInteger(storedSurah) && storedSurah >= 1 && storedSurah <= 114
+        ? { currentSurah: storedSurah }
+        : {}),
+    });
+  },
   setFontSize: (fontSize) => set({ fontSize }),
   setActiveView: (activeView) => set({ activeView }),
   setCurrentPage: (currentPage) => {
     const page = Math.max(1, Math.min(604, currentPage));
     set({ currentPage: page });
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('bab-al-itqan:last-page', String(page));
+    }
   },
-  setCurrentSurah: (currentSurah) => set({ currentSurah: Math.max(1, Math.min(114, currentSurah)) }),
+  setCurrentSurah: (currentSurah) => {
+    const surah = Math.max(1, Math.min(114, currentSurah));
+    set({ currentSurah: surah });
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('bab-al-itqan:last-surah', String(surah));
+    }
+  },
   setCurrentJuz: (currentJuz) => set({ currentJuz: Math.max(1, Math.min(30, currentJuz)) }),
   setDailyGoal: (dailyGoal) => set({ dailyGoal }),
   incrementRecitedCount: () => set((state) => ({ todayRecitedCount: state.todayRecitedCount + 1 })),

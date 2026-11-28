@@ -277,15 +277,11 @@ export class KaldiFbankExtractor {
   }
 
   /**
-   * Complete stream and flush any final partial frame if possible
+   * Complete stream and clear trailing partial samples (< frameLength)
    */
   public inputFinished(): Float32Array[] {
-    const frames: Float32Array[] = [];
-    if (this.remainderBuffer.length >= this.frameLength) {
-      frames.push(this.extractFrame(this.remainderBuffer.subarray(0, this.frameLength)));
-    }
     this.remainderBuffer = new Float32Array(0);
-    return frames;
+    return [];
   }
 
   /**

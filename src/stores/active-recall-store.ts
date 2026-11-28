@@ -56,11 +56,10 @@ export interface ActiveRecallState {
   revealedAyahIds: number[];
   revealedWordIndices: Record<number, number[]>; // ayahId -> array of revealed word indices
   /**
-   * Anchor for "show everything from here on": once the reciter locates an
-   * ayah by voice and continues from it, that ayah and every ayah after it
-   * stay visible (concealment only covers what came before the anchor).
-   * Encoded with `ayahStateKey` (surah * 1000 + ayah) so numeric comparison
-   * follows mushaf order across surah and page boundaries.
+   * Anchor for "recited up to here": once the reciter locates an ayah by voice
+   * (or via the spotter), that ayah and every ayah before it in the same surah
+   * stay visible so subsequent ayahs remain concealed for active recall.
+   * Encoded with `ayahStateKey` (surah * 1000 + ayah).
    */
   revealFromKey: number | null;
   currentAyah: AyahTarget | null;
@@ -103,7 +102,10 @@ export interface ActiveRecallState {
   resetFlawless: () => void;
 
   // Retention actions
-  setRetentionQueue: (queue: AyahTarget[]) => void;
+  setRetentionQueue: (
+    queue: AyahTarget[],
+    options?: { preserveCurrentAyah?: boolean }
+  ) => void;
   nextRetentionCard: () => void;
   prevRetentionCard: () => void;
 
@@ -133,9 +135,8 @@ export function getGhostTierLabel(level: GhostTextLevel): string {
 }
 
 /**
- * True when an ayah falls at or before the "recited up to here" anchor.
- * Keys come from `ayahStateKey` (surah * 1000 + ayah), so plain numeric
- * comparison follows mushaf order across surah and page boundaries.
+ * True when an ayah falls at or before the "recited up to here" anchor inside
+ * the same surah; ayahs in other surahs stay masked.
  */
 export function isAyahAtOrBefore(
   ayahKey: number,
@@ -149,8 +150,6 @@ export function isAyahAtOrBefore(
   if (surah !== anchorSurah) return false;
   return ayahKey % 1000 <= revealFromKey % 1000;
 }
-
-export const isAyahAtOrAfter = isAyahAtOrBefore;
 
 export const useActiveRecallStore = create<ActiveRecallState>((set, get) => ({
   mode: 'acquisition',
@@ -283,10 +282,13 @@ export const useActiveRecallStore = create<ActiveRecallState>((set, get) => ({
     set((state) => {
       if (isFlawless) {
         const newCount = state.consecutiveFlawlessCount + 1;
+        const atEndOfQuran =
+          state.currentAyah?.surahNumber === 114 && state.currentAyah?.ayahNumber === 6;
         // Gate: On 2nd flawless recitation, enter Transition Challenge to break the melody lock
         return {
           consecutiveFlawlessCount: newCount,
-          acquisitionStep: newCount >= 2 ? 'mastered' : 'review',
+          acquisitionStep:
+            newCount >= 2 ? (atEndOfQuran ? 'mastered' : 'transition_challenge') : 'review',
         };
       }
       return {
@@ -303,12 +305,17 @@ export const useActiveRecallStore = create<ActiveRecallState>((set, get) => ({
 
   resetFlawless: () => set({ consecutiveFlawlessCount: 0 }),
 
-  setRetentionQueue: (queue) =>
-    set({
+  setRetentionQueue: (queue, options) =>
+    set((state) => ({
       retentionQueue: queue,
       retentionQueueIndex: 0,
-      currentAyah: queue.length > 0 ? queue[0] : null,
-    }),
+      currentAyah:
+        options?.preserveCurrentAyah && state.currentAyah
+          ? state.currentAyah
+          : queue.length > 0
+          ? queue[0]
+          : null,
+    })),
 
   nextRetentionCard: () =>
     set((state) => {

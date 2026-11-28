@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Readex+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Scheherazade+New:wght@400;700&display=swap');
-
 /* Uthmanic Hafs — Uthman Taha script (King Fahd Complex Madinah Mushaf)
    GPOS-patched: U+06DF and U+06ED anchors added to eliminate dotted-circle rendering */
 @font-face {
@@ -57,6 +55,14 @@
    */
   --font-uthmani: 'Amiri Quran', 'UthmanicHafs', 'KFGQPC Uthman Taha Naskh', 'KFGQPC Uthmanic Script HAFS', 'Scheherazade New', 'Traditional Arabic', serif;
   --font-arabic: 'IBM Plex Sans Arabic', 'Readex Pro', 'Cairo', system-ui, sans-serif;
+  --app-background: #f6f2e9;
+  --app-surface: #fffcf6;
+  --app-ink: #18241f;
+  --app-muted: #66736d;
+  --app-border: #dfd8c9;
+  --app-emerald: #195c4a;
+  --app-gold: #b88936;
+  --header-height: 72px;
 }
 
 /* High Contrast Mode Tokens */
@@ -79,13 +85,129 @@ body {
   font-family: var(--font-arabic);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #FAF8F2;
-  color: #15191E;
+  background-color: var(--app-background);
+  color: var(--app-ink);
+  background-image:
+    radial-gradient(circle at 8% -10%, rgba(184, 137, 54, 0.12), transparent 30rem),
+    radial-gradient(circle at 96% 12%, rgba(25, 92, 74, 0.07), transparent 28rem);
+  background-attachment: fixed;
 }
 
 .dark body {
-  background-color: #0B0F17;
+  background-color: #111916;
   color: #F1F5F9;
+  background-image:
+    radial-gradient(circle at 8% -10%, rgba(229, 185, 93, 0.08), transparent 26rem),
+    radial-gradient(circle at 96% 12%, rgba(105, 184, 155, 0.06), transparent 28rem);
+}
+
+html {
+  scroll-padding-top: calc(var(--header-height) + 1rem);
+}
+
+button,
+a,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--app-gold);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  right: 1rem;
+  z-index: 100;
+  transform: translateY(-180%);
+  border-radius: 0.75rem;
+  background: var(--app-emerald);
+  color: white;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  box-shadow: 0 12px 24px rgba(24, 36, 31, 0.2);
+  transition: transform 180ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.app-header {
+  min-height: var(--header-height);
+  background: color-mix(in srgb, var(--app-surface) 88%, transparent);
+  border-color: color-mix(in srgb, var(--app-border) 78%, transparent);
+}
+
+.dark .app-header {
+  background: color-mix(in srgb, #18221f 91%, transparent);
+}
+
+.brand-mark {
+  background: linear-gradient(145deg, var(--app-emerald), #2b745f);
+  box-shadow: 0 8px 20px rgba(25, 92, 74, 0.2);
+}
+
+.dashboard-hero {
+  background:
+    linear-gradient(115deg, rgba(25, 92, 74, 0.98), rgba(20, 71, 58, 0.98)),
+    radial-gradient(circle at 8% 20%, rgba(245, 231, 193, 0.16), transparent 22rem);
+  box-shadow: 0 24px 48px -28px rgba(25, 92, 74, 0.72);
+}
+
+.surface-panel {
+  background: color-mix(in srgb, var(--app-surface) 88%, transparent);
+  border: 1px solid var(--app-border);
+  box-shadow: 0 14px 34px -28px rgba(24, 36, 31, 0.42);
+}
+
+.dark .surface-panel {
+  background: color-mix(in srgb, #202b27 90%, transparent);
+}
+
+.metric-card {
+  position: relative;
+  overflow: hidden;
+  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+
+.metric-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 3px;
+  background: var(--metric-accent, var(--app-emerald));
+  opacity: 0.8;
+}
+
+.metric-card:hover {
+  border-color: color-mix(in srgb, var(--metric-accent, var(--app-emerald)) 44%, var(--app-border));
+  box-shadow: 0 18px 32px -24px rgba(24, 36, 31, 0.42);
+  transform: translateY(-2px);
+}
+
+.ayah-focus-pulse {
+  animation: ayah-focus-pulse 2.6s ease-out both;
+  border-radius: 0.75rem;
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes ayah-focus-pulse {
+  0% { background-color: rgba(184, 137, 54, 0.34); box-shadow: 0 0 0 0 rgba(184, 137, 54, 0.42); }
+  35% { background-color: rgba(184, 137, 54, 0.18); box-shadow: 0 0 0 8px rgba(184, 137, 54, 0.12); }
+  100% { background-color: transparent; box-shadow: 0 0 0 18px rgba(184, 137, 54, 0); }
 }
 
 /* Medina Mushaf typography rules */
@@ -199,5 +321,15 @@ body {
 
   .dark .mushaf-material {
     background: #0B0F17 !important;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --header-height: 64px;
+  }
+
+  .app-header {
+    min-height: var(--header-height);
   }
 }

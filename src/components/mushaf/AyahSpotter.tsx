@@ -332,8 +332,8 @@ export const AyahSpotter: React.FC<AyahSpotterProps> = ({ open, onClose, pageNum
       // Reveal the whole ayah: the reader asked "where is this ayah?", so the
       // text must be visible from its first word — even in concealment mode.
       const ayahKey = ayahStateKey(surahNumber, ayahNumber);
-      // Everything from the located ayah onwards stays visible: the reader
-      // continues from here, so the following ayahs must be readable.
+      // The located ayah and preceding ayahs in the same surah stay visible;
+      // subsequent ayahs remain concealed for active recall.
       setRevealFromKey(ayahKey);
       for (const word of getRenderedAyahWordsByPage(targetPage, surahNumber, ayahNumber)) {
         revealWordHint(ayahKey, word.wordIndex);

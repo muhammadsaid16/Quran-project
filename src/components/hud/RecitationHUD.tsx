@@ -20,6 +20,7 @@ import {
   getReadyAlignmentEngine,
 } from '@/alignment';
 import { VisualReviewPanel } from './VisualReviewPanel';
+import { persistEvaluatedSession } from './recitation-persistence';
 import { computeReviewStats, deriveSuggestedRating } from './review-stats';
 import { MEDINA_PAGES } from '@/data/medina-pages';
 import { SURAHS } from '@/data/surahs';
@@ -53,6 +54,7 @@ export const RecitationHUD: React.FC = () => {
   const {
     status,
     micActive,
+    audioLevel,
     waveformLevels,
     liveTranscript,
     detectedErrors,
@@ -77,7 +79,7 @@ export const RecitationHUD: React.FC = () => {
     setErrorMessage,
     setAlignmentAccuracy,
     setRecognitionConfidence,
-    setLastFsrsRating,
+    setLastDurationMs,
     setEvaluatedWords,
     clearEvaluatedWords,
     setIsReviewOpen,
@@ -102,11 +104,10 @@ export const RecitationHUD: React.FC = () => {
     nextRetentionCard,
     currentAyah,
     transitionTarget,
-    recordAcquisitionResult,
     setAcquisitionStep,
   } = useActiveRecallStore();
 
-  const { activeView, currentPage, incrementRecitedCount } = useSessionStore();
+  const { activeView, currentPage } = useSessionStore();
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Derive target Surah & Ayah dynamically from current page if not set by an active card
@@ -204,8 +205,8 @@ export const RecitationHUD: React.FC = () => {
    * the next page.
    */
   const advanceToPage = (pageNumber: number) => {
-    if (pageNumber < 1 || pageNumber > 604 || pageNumber === currentPage) return;
     const session = useSessionStore.getState();
+    if (pageNumber < 1 || pageNumber > 604 || pageNumber === session.currentPage) return;
     session.setCurrentPage(pageNumber);
     const nextPageData = MEDINA_PAGES[pageNumber];
     if (nextPageData?.startSurah) {
@@ -341,18 +342,16 @@ export const RecitationHUD: React.FC = () => {
   const [detectedTokenPulse, setDetectedTokenPulse] = useState<number>(0);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (micActive) {
-      interval = setInterval(() => {
-        setAnimatedBars(
-          Array.from({ length: 16 }, () => Math.floor(Math.random() * 85) + 15)
-        );
-      }, 90);
-    } else {
+    if (!micActive) {
       setAnimatedBars(waveformLevels.map(() => 15));
+      return;
     }
-    return () => clearInterval(interval);
-  }, [micActive, waveformLevels]);
+    const scaledLevel = Math.max(15, Math.min(100, Math.round(15 + audioLevel * 0.85)));
+    setAnimatedBars((prev) => {
+      const base = prev.length === 16 ? prev : waveformLevels;
+      return [...base.slice(1), scaledLevel];
+    });
+  }, [micActive, audioLevel, detectedTokenPulse, waveformLevels]);
 
   const toggleMic = async () => {
     if (!micActive) {
@@ -436,11 +435,10 @@ export const RecitationHUD: React.FC = () => {
                 }
 
                 if (result.changed) {
-                  // Locking onto an ayah means the reader has started from it:
-                  // it and everything after it stay readable, so the Mushaf
-                  // follows the recitation instead of hiding the next ayahs.
+                  // Locking onto an ayah keeps it and preceding ayahs in the same
+                  // surah visible while leaving subsequent ayahs concealed.
                   setRevealFromKey(targetKey);
-                  if (target.pageNumber !== currentPage) {
+                  if (target.pageNumber !== livePage) {
                     advanceToPage(target.pageNumber);
                     locatorRef.current?.onPageChanged();
                   }
@@ -465,10 +463,11 @@ export const RecitationHUD: React.FC = () => {
                     );
                     if (el) {
                       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      const previous = el.style.backgroundColor;
-                      el.style.backgroundColor = 'rgba(201, 162, 77, 0.22)';
+                      el.classList.remove('ayah-focus-pulse');
+                      void el.offsetWidth;
+                      el.classList.add('ayah-focus-pulse');
                       window.setTimeout(() => {
-                        el.style.backgroundColor = previous;
+                        el.classList.remove('ayah-focus-pulse');
                       }, 2600);
                     }
                   }, 80);
@@ -534,9 +533,12 @@ export const RecitationHUD: React.FC = () => {
       try {
         let finalConfidences: number[] = [];
         let recognizedStr = '';
+        let finalDurationMs = 0;
         if (engineRef.current && engineRef.current.getStatus() === 'recording') {
           const finalRes = await engineRef.current.stopRecording();
           finalConfidences = finalRes.confidences;
+          finalDurationMs = finalRes.durationMs ?? 0;
+          setLastDurationMs(finalDurationMs);
           if (finalRes.text) {
             recognizedStr = phonemesToText(finalRes.text);
           }
@@ -570,9 +572,14 @@ export const RecitationHUD: React.FC = () => {
             .filter((key) => (recitedAyahsMap.get(key) || []).length > 0)
             .sort((a, b) => a - b);
 
+          const liveRecall = useActiveRecallStore.getState();
+          const livePage = useSessionStore.getState().currentPage;
+          const fallbackSurah = liveRecall.currentAyah?.surahNumber ?? targetSurahNum;
+          const fallbackAyah = liveRecall.currentAyah?.ayahNumber ?? targetAyahNum;
+
           // Fallback if map was somehow empty: use current target with accumulated tokens
           if (recitedKeys.length === 0) {
-            const fallbackKey = ayahStateKey(targetSurahNum, targetAyahNum);
+            const fallbackKey = ayahStateKey(fallbackSurah, fallbackAyah);
             recitedKeys = [fallbackKey];
             recitedAyahsMap.set(fallbackKey, accumulatedTokensRef.current);
           }
@@ -598,7 +605,7 @@ export const RecitationHUD: React.FC = () => {
               // the Mushaf renders, so highlights land on the right word.
               const referenceWords = alignmentEngineRef.current.getReferenceWords(vKey);
               const renderedWords = getRenderedAyahWordsByPage(
-                getPageOfAyah(sNum, aNum) ?? currentPage,
+                getPageOfAyah(sNum, aNum) ?? livePage,
                 sNum,
                 aNum
               );
@@ -663,14 +670,18 @@ export const RecitationHUD: React.FC = () => {
           );
 
           // Store evaluated words with multi-ayah status mapping
-          setEvaluatedWords(allEvaluatedWords, targetSurahNum, targetAyahNum);
+          setEvaluatedWords(allEvaluatedWords, fallbackSurah, fallbackAyah);
+
+          // Persist per-ayah FSRS cards, error logs, heatmap & achievement progress automatically
+          // even when the user skips opening the VisualReviewPanel modal.
+          void persistEvaluatedSession({ durationMs: finalDurationMs });
 
           // Tarteel UX: keep user directly on the Mushaf page, do not pop up blocking modal!
           setIsReviewOpen(false);
         }
 
         setStatus('completed');
-        if (mode === 'acquisition') {
+        if (useActiveRecallStore.getState().mode === 'acquisition') {
           setAcquisitionStep('review');
         }
         setIsReviewOpen(false);
@@ -678,7 +689,7 @@ export const RecitationHUD: React.FC = () => {
       } catch (e) {
         console.error('Recitation processing error:', e);
         setStatus('completed');
-        if (mode === 'acquisition') {
+        if (useActiveRecallStore.getState().mode === 'acquisition') {
           setAcquisitionStep('review');
         }
         setIsReviewOpen(false);
@@ -701,11 +712,7 @@ export const RecitationHUD: React.FC = () => {
   }, [pendingAutoStart]);
 
   const handleFsrsRate = (rating: FSRSRating) => {
-    setLastFsrsRating(rating);
-    incrementRecitedCount();
-    if (mode === 'acquisition') {
-      recordAcquisitionResult(rating >= 3);
-    }
+    void persistEvaluatedSession({ explicitRating: rating });
     setTimeout(() => {
       resetRecitation();
     }, 600);
@@ -713,6 +720,18 @@ export const RecitationHUD: React.FC = () => {
 
   const ghostTier = getGhostTierNumber(ghostTextLevel);
   const ghostLabel = getGhostTierLabel(ghostTextLevel);
+  const statusSummary =
+    status === 'listening'
+      ? { label: 'أستمع الآن', hint: 'اتلُ الآية كاملة بصوت واضح' }
+      : status === 'initializing'
+        ? { label: 'نجهّز التسميع', hint: 'يتم تحميل محرك الصوت لأول مرة فقط' }
+        : status === 'processing' || status === 'evaluating'
+          ? { label: 'نحلّل التسميع', hint: 'لحظات ونظهر مواضع القوة والتعثر' }
+          : status === 'completed'
+            ? { label: 'اكتمل التقييم', hint: 'راجع النتيجة أو انتقل للآية التالية' }
+            : errorMessage
+              ? { label: 'نحتاج محاولة أخرى', hint: 'تحقق من الميكروفون واتلُ بصوت مسموع' }
+              : { label: 'جاهز للتسميع', hint: 'اضغط الميكروفون وابدأ من الآية المحددة' };
 
   // Recitation HUD belongs strictly to the Mushaf view, and it steps aside
   // while the Ayah Spotter owns the microphone.
@@ -728,10 +747,18 @@ export const RecitationHUD: React.FC = () => {
       {/* Tarteel-Style Sleek Floating Action Island */}
       <div
         data-testid="recitation-hud"
-        className="fixed bottom-6 inset-x-0 mx-auto w-fit max-w-[95vw] px-2 z-40 transition-[transform,opacity] duration-300"
+        className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-[95vw] px-2 transition-[transform,opacity] duration-300 lg:bottom-6 lg:w-fit"
         dir="rtl"
       >
-        <div className="mushaf-material bg-white/72 dark:bg-[#1a201c]/72 backdrop-blur-2xl backdrop-saturate-150 border border-mushaf-gold/50 dark:border-darkMushaf-gold/40 rounded-full shadow-[0_12px_40px_-6px_rgba(0,0,0,0.22)] py-1.5 px-3 sm:px-4 flex items-center justify-center gap-3 sm:gap-4 select-none">
+        <div className="mushaf-material flex w-full flex-wrap items-center justify-center gap-3 rounded-[24px] border border-mushaf-gold/50 bg-white/85 px-3 py-2 shadow-[0_12px_40px_-6px_rgba(0,0,0,0.22)] backdrop-blur-2xl backdrop-saturate-150 dark:border-darkMushaf-gold/40 dark:bg-[#1a201c]/85 sm:w-fit sm:flex-nowrap sm:rounded-full sm:px-4">
+
+          <div className="flex w-full items-center justify-between gap-3 border-b border-mushaf-border/60 pb-2 sm:hidden dark:border-darkMushaf-border" role="status" aria-live="polite">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-extrabold text-mushaf-ink dark:text-darkMushaf-ink">{statusSummary.label}</p>
+              <p className="truncate text-[10px] text-mushaf-ink-muted dark:text-darkMushaf-ink-muted">{statusSummary.hint}</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-mushaf-emerald/10 px-2 py-1 text-[10px] font-bold text-mushaf-emerald dark:text-darkMushaf-emerald">{targetSurahName} • {targetAyahNum}</span>
+          </div>
           
           {/* Right Flank: Current Ayah Context or Recitation Status */}
           <div className="flex items-center gap-2 shrink-0">
@@ -778,6 +805,11 @@ export const RecitationHUD: React.FC = () => {
                 <span className="hidden sm:inline">جاري الاستماع...</span>
                 <span className="sm:hidden">استماع...</span>
               </div>
+            ) : status === 'processing' || status === 'evaluating' ? (
+              <div data-testid="recitation-status-badge" className="flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1.5 text-xs font-bold text-blue-700 shadow-sm dark:text-blue-300">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                <span>{status === 'processing' ? 'جاري تجهيز النتيجة' : 'جاري تقييم الكلمات'}</span>
+              </div>
             ) : errorMessage ? (
               <div data-testid="recitation-status-badge" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-bold font-arabic border border-rose-500/30 shadow-sm max-w-[200px] sm:max-w-xs" title={errorMessage}>
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
@@ -786,10 +818,11 @@ export const RecitationHUD: React.FC = () => {
             ) : (
               <span
                 data-testid="hud-mode-badge"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/10 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 font-arabic font-bold text-xs border border-emerald-500/25 shadow-sm"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-sm dark:bg-emerald-500/15 dark:text-emerald-200"
+                title={statusSummary.hint}
               >
                 <span className="w-2 h-2 rounded-full bg-mushaf-emerald dark:bg-emerald-400 shadow-sm" />
-                <span>{targetSurahName} : {targetAyahNum}</span>
+                <span>{statusSummary.label} · {targetSurahName} : {targetAyahNum}</span>
               </span>
             )}
           </div>
@@ -828,7 +861,7 @@ export const RecitationHUD: React.FC = () => {
                   data-testid="mic-toggle-btn"
                   onClick={toggleMic}
                   disabled={status === 'initializing'}
-                  className={`relative w-13 h-13 sm:w-14 sm:h-14 rounded-full text-white shadow-xl flex items-center justify-center transition-[transform,background-color,box-shadow] duration-150 hover:scale-105 active:scale-95 disabled:opacity-85 ${
+                  className={`relative h-14 w-14 rounded-full text-white shadow-xl flex items-center justify-center transition-[transform,background-color,box-shadow] duration-150 hover:scale-105 active:scale-95 disabled:opacity-85 ${
                     status === 'initializing'
                       ? 'bg-blue-600 shadow-blue-500/40 ring-4 ring-blue-500/25'
                       : micActive
@@ -903,7 +936,7 @@ export const RecitationHUD: React.FC = () => {
                     }
                   }
                 }}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-arabic font-bold transition-[transform,background-color,box-shadow] duration-150 shadow-sm active:scale-95 border ${
+                className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-sm transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
                   ghostTier > 0
                     ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
                     : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 border-amber-500/30'

@@ -42,6 +42,8 @@ export interface PWAState {
   deleteOfflinePackage: () => Promise<void>;
 }
 
+let pwaListenersAttached = false;
+
 export const usePWAStore = create<PWAState>((set, get) => ({
   isOnline: true,
   isInstallable: false,
@@ -69,6 +71,17 @@ export const usePWAStore = create<PWAState>((set, get) => ({
     if (typeof navigator !== 'undefined') {
       set({ isOnline: navigator.onLine });
     }
+
+    // Detect if already running in standalone display mode
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as unknown as { standalone?: boolean }).standalone === true;
+    if (isStandalone) {
+      set({ isInstalled: true, isInstallable: false });
+    }
+
+    if (pwaListenersAttached) return;
+    pwaListenersAttached = true;
 
     // 1. Online / Offline listeners
     const handleOnline = () => set({ isOnline: true });
@@ -114,14 +127,6 @@ export const usePWAStore = create<PWAState>((set, get) => ({
         deferredPrompt: null,
       });
     });
-
-    // 6. Detect if already running in standalone display mode
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (isStandalone) {
-      set({ isInstalled: true, isInstallable: false });
-    }
   },
 
   promptInstall: async () => {

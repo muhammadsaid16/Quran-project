@@ -288,11 +288,18 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
         let statusStyles = '';
         let statusBadge = '';
 
-        if (evalStatus === 'correct' || evalStatus === 'omission') {
-          // Words recited correctly (or passed) appear as authentic, dignified Quran text
+        if (evalStatus === 'correct') {
+          // Words recited correctly appear as authentic, dignified Quran text
           statusStyles = '';
           statusBadge = '';
           isVisible = true; // Always show during review
+          isGhost = false;
+        } else if (evalStatus === 'omission') {
+          // Soft Rose/Red for Omissions (skipped words)
+          statusStyles =
+            'bg-red-500/15 text-red-900 dark:text-red-200 border-b-2 border-red-500 font-bold px-1.5 py-0.5 rounded shadow-sm';
+          statusBadge = 'كلمة منسية / لم تُقرأ ✗';
+          isVisible = true;
           isGhost = false;
         } else if (
           evalStatus === 'substitution' ||

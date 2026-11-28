@@ -170,8 +170,18 @@ export const MushafSpread: React.FC<MushafSpreadProps> = ({ isRecallModeActive =
   // A page change from OUTSIDE the spread (the recitation auto-advance, the
   // dropdown, the next-ayah button) turns the page too.
   useEffect(() => {
-    if (turningRef.current) return;
-    const { a, b, dir } = slotsRef.current;
+    const { a, b } = slotsRef.current;
+
+    if (turningRef.current) {
+      // Already turning toward this exact target page.
+      if (currentPage === b) return;
+      // A new external target arrived mid-turn (e.g., rapid Next/Prev clicks):
+      // stop the stale spring so the latest target wins instead of being reverted.
+      springRef.current?.stop();
+      springRef.current = null;
+      turningRef.current = false;
+    }
+
     if (currentPage === a) return;
 
     const step = currentPage > a ? 1 : -1;
@@ -293,9 +303,29 @@ export const MushafSpread: React.FC<MushafSpreadProps> = ({ isRecallModeActive =
         /* capture is best-effort */
       }
 
+      const finishCancelledTurn = (dir: TurnDirection, velocity = 0) => {
+        const basePage = slotsRef.current.a;
+        const finishCancel = () => {
+          turningRef.current = false;
+          setTurning(false);
+          if (useSessionStore.getState().currentPage !== basePage) {
+            setCurrentPage(basePage);
+          }
+        };
+        if (Math.abs(tRef.current) < 0.001) {
+          tRef.current = 0;
+          applyTransforms(0, dir);
+          finishCancel();
+        } else {
+          turningRef.current = true;
+          setTurning(true);
+          animateTo(0, dir, velocity, finishCancel);
+        }
+      };
+
       const dir = drag.dir;
       if (dir === 0) {
-        applyTransforms(tRef.current, slotsRef.current.dir);
+        finishCancelledTurn(slotsRef.current.dir);
         return;
       }
 
@@ -323,10 +353,10 @@ export const MushafSpread: React.FC<MushafSpreadProps> = ({ isRecallModeActive =
           settleTurn(nextPage, dir);
         });
       } else {
-        animateTo(0, dir, velocity);
+        finishCancelledTurn(dir, velocity);
       }
     },
-    [animateTo, applyTransforms, canGo, settleTurn]
+    [animateTo, applyTransforms, canGo, setCurrentPage, settleTurn]
   );
 
   const showIncoming = dragging || turning;

@@ -409,6 +409,7 @@ export class HeatmapAnalyticsEngine {
    */
   public static computeJuzStats(pageStats: Record<number, PageMemoryStats>): Record<number, JuzRetentionStats> {
     const juzMap: Record<number, JuzRetentionStats> = {};
+    const retentionSums: Record<number, { total: number; count: number }> = {};
 
     for (let j = 1; j <= 30; j++) {
       juzMap[j] = {
@@ -423,6 +424,7 @@ export class HeatmapAnalyticsEngine {
         coveragePercent: 0,
         status: 'new',
       };
+      retentionSums[j] = { total: 0, count: 0 };
     }
 
     for (let p = 1; p <= 604; p++) {
@@ -435,12 +437,18 @@ export class HeatmapAnalyticsEngine {
       if (stat.status === 'mastered') {
         juzMap[j].masteredPagesCount++;
         juzMap[j].studiedPagesCount++;
+        retentionSums[j].total += stat.retrievability;
+        retentionSums[j].count++;
       } else if (stat.status === 'review_due') {
         juzMap[j].reviewDuePagesCount++;
         juzMap[j].studiedPagesCount++;
+        retentionSums[j].total += stat.retrievability;
+        retentionSums[j].count++;
       } else if (stat.status === 'high_risk') {
         juzMap[j].highRiskPagesCount++;
         juzMap[j].studiedPagesCount++;
+        retentionSums[j].total += stat.retrievability;
+        retentionSums[j].count++;
       } else {
         juzMap[j].newPagesCount++;
       }
@@ -449,6 +457,8 @@ export class HeatmapAnalyticsEngine {
     for (let j = 1; j <= 30; j++) {
       const item = juzMap[j];
       item.coveragePercent = item.totalPages > 0 ? Math.round((item.studiedPagesCount / item.totalPages) * 100) : 0;
+      item.retentionScore =
+        retentionSums[j].count > 0 ? Math.round(retentionSums[j].total / retentionSums[j].count) : 0;
       if (item.studiedPagesCount === 0) item.status = 'new';
       else if (item.highRiskPagesCount > 0) item.status = 'high_risk';
       else if (item.reviewDuePagesCount > 0 || item.studiedPagesCount < item.totalPages) item.status = 'review_due';

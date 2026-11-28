@@ -2,17 +2,34 @@
 
 import React, { useEffect } from 'react';
 import { useActiveRecallStore, AyahTarget } from '@/stores/active-recall-store';
-import { useRecitationStore, FSRSRating } from '@/stores/recitation-store';
+import { useRecitationStore } from '@/stores/recitation-store';
 import { useSessionStore } from '@/stores/session-store';
+import { getDatabase } from '@/db';
+import { DailyDueQueueManager } from '@/fsrs/due-queue';
+import { SURAHS } from '@/data/surahs';
+import corpusData from '@/data/quran-corpus.json';
+import { toArabicNumerals } from './AyahMarker';
 import {
   Repeat,
-  Calendar,
   AlertCircle,
   CheckCircle2,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
 } from 'lucide-react';
+
+interface CorpusAyahEntry {
+  id: number;
+  surah: number;
+  ayah: number;
+  verse_key: string;
+  page: number;
+  juz: number;
+  text_uthmani: string;
+}
+
+const CORPUS_BY_KEY = new Map<string, CorpusAyahEntry>(
+  ((corpusData.ayahs || []) as CorpusAyahEntry[]).map((a) => [a.verse_key, a])
+);
 
 const MOCK_DUE_QUEUE: AyahTarget[] = [
   {
@@ -68,14 +85,92 @@ export const RetentionGuide: React.FC = () => {
   const { lastFsrsRating } = useRecitationStore();
 
   useEffect(() => {
-    if (retentionQueue.length === 0) {
-      setRetentionQueue(MOCK_DUE_QUEUE);
-      // Enforce Full Concealment Level 1 for retention to test pure recall
-      setGhostTextLevel('level1_concealed');
-      clearRevealAnchor();
-      resetHints();
-    }
-  }, [retentionQueue.length, setRetentionQueue, setGhostTextLevel, clearRevealAnchor, resetHints]);
+    if (retentionQueue.length > 0) return;
+
+    // Enforce Full Concealment Level 1 for retention to test pure recall
+    setGhostTextLevel('level1_concealed');
+    clearRevealAnchor();
+    resetHints();
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const db = getDatabase();
+        const due = await DailyDueQueueManager.getDailyDueQueue(db, {
+          limitDue: 30,
+          limitNew: 0,
+        });
+        if (cancelled || useActiveRecallStore.getState().retentionQueue.length > 0) {
+          return;
+        }
+
+        const realTargets: AyahTarget[] = [];
+        for (const card of due.dueCards) {
+          if (card.target_type !== 'ayah') continue;
+          const ayahRow =
+            (await db.quran_ayahs.where('verse_key').equals(card.target_id).first()) ||
+            CORPUS_BY_KEY.get(card.target_id);
+          if (!ayahRow) continue;
+
+          const surahMeta = SURAHS.find((s) => s.number === ayahRow.surah);
+          const rPct = Math.round((card.retrievability ?? 0) * 100);
+          realTargets.push({
+            surahNumber: ayahRow.surah,
+            surahNameArabic: surahMeta?.nameArabic || `سورة ${ayahRow.surah}`,
+            ayahNumber: ayahRow.ayah,
+            globalAyahNumber: ayahRow.id,
+            pageNumber: ayahRow.page,
+            juzNumber: ayahRow.juz,
+            textUthmani: ayahRow.text_uthmani,
+            firstWord: ayahRow.text_uthmani.trim().split(/\s+/)[0] || undefined,
+            dueReason: `مستحقة للمراجعة وفق FSRS (R = ${toArabicNumerals(rPct)}٪)`,
+          });
+        }
+
+        if (cancelled || useActiveRecallStore.getState().retentionQueue.length > 0) {
+          return;
+        }
+
+        const existingCurrentAyah = useActiveRecallStore.getState().currentAyah;
+        if (realTargets.length > 0) {
+          setRetentionQueue(realTargets, { preserveCurrentAyah: true });
+          if (!existingCurrentAyah) {
+            setCurrentPage(realTargets[0].pageNumber);
+            setCurrentSurah(realTargets[0].surahNumber);
+          }
+          return;
+        }
+
+        if (existingCurrentAyah) {
+          setRetentionQueue([existingCurrentAyah], { preserveCurrentAyah: true });
+        } else {
+          setRetentionQueue(MOCK_DUE_QUEUE);
+        }
+      } catch {
+        if (cancelled || useActiveRecallStore.getState().retentionQueue.length > 0) {
+          return;
+        }
+        const existingCurrentAyah = useActiveRecallStore.getState().currentAyah;
+        if (existingCurrentAyah) {
+          setRetentionQueue([existingCurrentAyah], { preserveCurrentAyah: true });
+        } else {
+          setRetentionQueue(MOCK_DUE_QUEUE);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    retentionQueue.length,
+    setRetentionQueue,
+    setGhostTextLevel,
+    clearRevealAnchor,
+    resetHints,
+    setCurrentPage,
+    setCurrentSurah,
+  ]);
 
   const activeCard = currentAyah || retentionQueue[retentionQueueIndex] || MOCK_DUE_QUEUE[0];
 

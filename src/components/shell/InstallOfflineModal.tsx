@@ -94,6 +94,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby="offline-install-title"
       style={{
         position: 'fixed',
         inset: 0,
@@ -107,7 +108,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
       className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fade-in overflow-y-auto"
       dir="rtl"
     >
-      <div className="relative w-full max-w-2xl my-auto max-h-[90vh] overflow-y-auto bg-mushaf-surface dark:bg-darkMushaf-card border-2 border-mushaf-gold/40 dark:border-darkMushaf-gold/50 rounded-3xl shadow-2xl font-arabic transition-all scrollbar-thin">
+      <div className="relative w-full max-w-2xl my-auto max-h-[90vh] overflow-y-auto bg-mushaf-surface dark:bg-darkMushaf-card border-2 border-mushaf-gold/40 dark:border-darkMushaf-gold/50 rounded-3xl shadow-2xl font-arabic transition-all scrollbar-thin" aria-labelledby="offline-install-title">
         
         {/* Close Button */}
         <button
@@ -138,7 +139,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
                   </span>
                 )}
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-mushaf-ink dark:text-darkMushaf-ink mt-1.5 leading-snug">
+              <h2 id="offline-install-title" className="text-xl sm:text-2xl font-bold text-mushaf-ink dark:text-darkMushaf-ink mt-1.5 leading-snug">
                 تثبيت المنصة وتحميل موارد العمل بدون إنترنت
               </h2>
               <p className="text-xs sm:text-sm text-mushaf-ink-muted dark:text-darkMushaf-ink-muted mt-1 leading-relaxed">
@@ -276,7 +277,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
 
           {/* Download Progress Box */}
           {isDownloading && downloadProgress && (
-            <div className="p-4 sm:p-5 rounded-2xl bg-mushaf-emerald/10 border-2 border-mushaf-emerald text-mushaf-ink dark:text-darkMushaf-ink animate-pulse-subtle">
+            <div className="p-4 sm:p-5 rounded-2xl bg-mushaf-emerald/10 border-2 border-mushaf-emerald text-mushaf-ink dark:text-darkMushaf-ink animate-pulse-subtle" role="status" aria-live="polite">
               <div className="flex items-center justify-between text-xs sm:text-sm font-bold mb-2">
                 <span className="flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-mushaf-emerald" />
@@ -288,7 +289,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
               </div>
 
               {/* Progress Bar */}
-              <div className="w-full h-3 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden p-0.5">
+              <div className="w-full h-3 bg-black/10 dark:bg-white/10 rounded-full overflow-hidden p-0.5" role="progressbar" aria-label="نسبة تحميل الموارد" aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadProgress.percent}>
                 <div
                   className="h-full bg-gradient-to-l from-mushaf-emerald to-emerald-400 rounded-full transition-all duration-300"
                   style={{ width: `${downloadProgress.percent}%` }}
@@ -323,7 +324,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
               <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
               <div className="flex-1 text-xs sm:text-sm">
                 <p className="font-bold text-sm sm:text-base">
-                  تم تثبيت وتحميل كافة موارد المنصة بنجاح! 🎉
+                  تم تثبيت وتحميل كافة موارد المنصة بنجاح
                 </p>
                 <p className="mt-1 leading-relaxed text-emerald-800 dark:text-emerald-200">
                   جميع ملفات الذكاء الاصطناعي، ومحرك التسميع، والخطوط العثمانية، ونطق الكلمات

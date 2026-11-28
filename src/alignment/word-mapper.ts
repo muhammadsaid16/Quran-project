@@ -235,11 +235,13 @@ export class WordMapper {
 
       const totalExpected = expectedTokens.length;
 
-      // Check if word was repeated in diagnostics
+      // Check if word was repeated in diagnostics (avoid substring false-positives on 1-2 char tokens)
       const isWordRepeated = diagnostics.repetitions.some((rep) => {
         const cleanRep = rep.replace(/\s+/g, '');
         const cleanDet = detectedTokens.join('');
-        return cleanDet.length > 0 && (cleanRep.includes(cleanDet) || cleanDet.includes(cleanRep));
+        if (cleanDet.length === 0 || cleanRep.length === 0) return false;
+        if (cleanRep === cleanDet) return true;
+        return cleanDet.length >= 3 && (cleanRep.includes(cleanDet) || cleanDet.includes(cleanRep));
       });
 
       if (totalExpected > 0 && deletionsCount === totalExpected && matchesCount === 0 && substitutionsCount === 0) {

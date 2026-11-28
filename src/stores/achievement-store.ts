@@ -40,6 +40,9 @@ interface AchievementState {
   clearNotifications: () => void;
 }
 
+let inFlightRefresh: Promise<void> | null = null;
+let pendingRefreshRequested = false;
+
 export const useAchievementStore = create<AchievementState>((set, get) => ({
   unlocked: [],
   evaluations: [],
@@ -52,45 +55,64 @@ export const useAchievementStore = create<AchievementState>((set, get) => ({
   },
 
   refreshEvaluations: async () => {
-    const progress = await computeProgressFromDB();
-    const state = get();
-    const evaluations = evaluateAchievements(progress);
-    const newlyUnlocked = evaluations.filter((e) => e.unlocked && !state.unlocked.some((u) => u.achievementId === e.definition.id));
-    if (newlyUnlocked.length > 0) {
-      await db.transaction('rw', db.achievements, async () => {
-        for (const e of newlyUnlocked) {
-          await db.achievements.put({
+    if (inFlightRefresh) {
+      pendingRefreshRequested = true;
+      await inFlightRefresh;
+      return;
+    }
+
+    inFlightRefresh = (async () => {
+      do {
+        pendingRefreshRequested = false;
+        const progress = await computeProgressFromDB();
+        const state = get();
+        const evaluations = evaluateAchievements(progress);
+        const existingIds = new Set(state.unlocked.map((u) => u.achievementId));
+        const newlyUnlocked = evaluations.filter(
+          (e) => e.unlocked && !existingIds.has(e.definition.id)
+        );
+        if (newlyUnlocked.length > 0) {
+          const unlockedAt = new Date().toISOString();
+          const newRecords: UserAchievement[] = newlyUnlocked.map((e) => ({
             achievementId: e.definition.id,
-            unlockedAt: new Date().toISOString(),
+            unlockedAt,
             currentProgress: e.definition.threshold,
             progressType: e.definition.progressType,
             cumulative: e.definition.cumulative,
             totalProgress: e.currentProgress,
+          }));
+          await db.transaction('rw', db.achievements, async () => {
+            for (const rec of newRecords) {
+              await db.achievements.put(rec);
+            }
           });
+          const newNotifications = newlyUnlocked.map((e) => ({
+            id: e.definition.id,
+            achievementId: e.definition.id,
+            title: e.definition.title,
+            unlockedAt,
+            isNew: true,
+          }));
+          set((s) => {
+            const currentIds = new Set(s.unlocked.map((u) => u.achievementId));
+            const uniqueRecords = newRecords.filter((r) => !currentIds.has(r.achievementId));
+            const currentNotifIds = new Set(s.notifications.map((n) => n.id));
+            const uniqueNotifs = newNotifications.filter((n) => !currentNotifIds.has(n.id));
+            return {
+              unlocked: [...s.unlocked, ...uniqueRecords],
+              evaluations,
+              notifications: [...uniqueNotifs, ...s.notifications],
+            };
+          });
+        } else {
+          set({ evaluations });
         }
-      });
-      const newNotifications = newlyUnlocked.map((e) => ({
-        id: e.definition.id,
-        achievementId: e.definition.id,
-        title: e.definition.title,
-        unlockedAt: new Date().toISOString(),
-        isNew: true,
-      }));
-      set((s) => ({
-        unlocked: [...s.unlocked, ...newlyUnlocked.map((e) => ({
-          achievementId: e.definition.id,
-          unlockedAt: new Date().toISOString(),
-          currentProgress: e.definition.threshold,
-          progressType: e.definition.progressType,
-          cumulative: e.definition.cumulative,
-          totalProgress: e.currentProgress,
-        }))],
-        evaluations,
-        notifications: [...newNotifications, ...s.notifications],
-      }));
-    } else {
-      set({ evaluations });
-    }
+      } while (pendingRefreshRequested);
+    })().finally(() => {
+      inFlightRefresh = null;
+    });
+
+    await inFlightRefresh;
   },
 
   recordRecitation: (ayahCount, perfectAyahCount, durationSeconds, pages) => {

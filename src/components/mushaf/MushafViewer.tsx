@@ -15,8 +15,6 @@ import { AcquisitionGuide } from './AcquisitionGuide';
 import { RetentionGuide } from './RetentionGuide';
 import { RandomAyahTestView } from './RandomAyahTestView';
 import { RecitationHUD } from '@/components/hud/RecitationHUD';
-import { AyahSpotter } from './AyahSpotter';
-import { useRecitationStore } from '@/stores/recitation-store';
 import { MEDINA_PAGES } from '@/data/medina-pages';
 import {
   ChevronRight,
@@ -30,7 +28,7 @@ import {
   Eye,
   EyeOff,
   BookOpen,
-  Mic,
+  ChevronDown,
 } from 'lucide-react';
 
 export const MushafViewer: React.FC = () => {
@@ -49,7 +47,7 @@ export const MushafViewer: React.FC = () => {
     resetHints,
   } = useActiveRecallStore();
 
-  const { isSpotterOpen, setSpotterOpen, micActive } = useRecitationStore();
+  const [showAdvancedControls, setShowAdvancedControls] = React.useState(false);
 
   useEffect(() => {
     const pageData = MEDINA_PAGES[currentPage];
@@ -97,21 +95,33 @@ export const MushafViewer: React.FC = () => {
   return (
     <div
       data-testid="mushaf-viewer-container"
-      className="w-full max-w-5xl mx-auto px-2 sm:px-4 py-4 pb-36 sm:pb-40"
+      className="mx-auto w-full max-w-[1180px] px-3 py-6 pb-36 sm:px-5 sm:py-8 sm:pb-40"
       dir="rtl"
     >
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4 px-1">
+        <div>
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-mushaf-gold">جلسة التلاوة</p>
+          <h1 className="font-arabic text-2xl font-extrabold text-mushaf-ink dark:text-darkMushaf-ink sm:text-3xl">مصحف الحفظ والاسترجاع</h1>
+          <p className="mt-1 text-xs text-mushaf-ink-muted dark:text-darkMushaf-ink-muted">اقرأ، أخفِ النص، ثم دع صوتك يقود المراجعة.</p>
+        </div>
+        <div className="rounded-2xl border border-mushaf-gold/25 bg-mushaf-gold/10 px-4 py-2 text-center">
+          <span className="block text-[10px] font-bold text-mushaf-gold">الموضع الحالي</span>
+          <span className="font-uthmani text-lg font-bold text-mushaf-ink dark:text-darkMushaf-ink">صفحة {currentPage} <span className="text-xs font-sans font-normal text-mushaf-ink-muted">/ ٦٠٤</span></span>
+        </div>
+      </div>
+
       {/* Top Mushaf Controls Bar: Navigation & Ghost Text Tier Controls */}
-      <div className="mushaf-material bg-mushaf-surface/80 dark:bg-darkMushaf-card/75 backdrop-blur-xl backdrop-saturate-150 border border-mushaf-border/70 dark:border-darkMushaf-border/70 rounded-xl p-3 mb-4 shadow-page space-y-3">
+      <div className="mushaf-material surface-panel mb-5 space-y-4 rounded-[24px] p-3 backdrop-blur-xl backdrop-saturate-150 sm:p-4">
         
         {/* Row 1: Mode Switcher & Ghost Text Tiers */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-mushaf-border/60 dark:border-darkMushaf-border">
           
           {/* Active Recall Mode Tabs */}
-          <div className="flex items-center gap-1.5 bg-mushaf-parchment dark:bg-darkMushaf-surface p-1 rounded-xl border border-mushaf-border dark:border-darkMushaf-border">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-mushaf-border bg-mushaf-parchment p-1 dark:border-darkMushaf-border dark:bg-darkMushaf-surface">
             <button
               data-testid="mode-tab-acquisition"
               onClick={() => setMode('acquisition')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-arabic transition-[transform,background-color,color,box-shadow] duration-150 ${
+                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors duration-200 ${
                 mode === 'acquisition'
                   ? 'bg-mushaf-emerald text-white font-bold shadow-sm'
                   : 'text-mushaf-ink-muted hover:text-mushaf-ink'
@@ -124,7 +134,7 @@ export const MushafViewer: React.FC = () => {
             <button
               data-testid="mode-tab-retention"
               onClick={() => setMode('retention')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-arabic transition-[transform,background-color,color,box-shadow] duration-150 ${
+                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors duration-200 ${
                 mode === 'retention'
                   ? 'bg-mushaf-emerald text-white font-bold shadow-sm'
                   : 'text-mushaf-ink-muted hover:text-mushaf-ink'
@@ -137,7 +147,7 @@ export const MushafViewer: React.FC = () => {
             <button
               data-testid="mode-tab-transition"
               onClick={() => setMode('transition')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-arabic transition-[transform,background-color,color,box-shadow] duration-150 cursor-pointer ${
+                className={`flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors duration-200 ${
                 mode === 'transition'
                   ? 'bg-mushaf-emerald text-white font-bold shadow-sm'
                   : 'text-mushaf-ink-muted hover:text-mushaf-ink'
@@ -204,8 +214,24 @@ export const MushafViewer: React.FC = () => {
 
         </div>
 
+        <div className="flex items-center justify-between gap-3 border-b border-mushaf-border/60 pb-3 sm:hidden dark:border-darkMushaf-border">
+          <div>
+            <p className="text-[10px] font-bold text-mushaf-gold">أدوات التنقل</p>
+            <p className="text-xs text-mushaf-ink-muted dark:text-darkMushaf-ink-muted">السورة، الصفحة، وتحديد موضعك بالصوت</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAdvancedControls((open) => !open)}
+            aria-expanded={showAdvancedControls}
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-mushaf-border bg-mushaf-parchment px-3 text-xs font-bold text-mushaf-ink transition-colors hover:border-mushaf-gold dark:border-darkMushaf-border dark:bg-darkMushaf-surface dark:text-darkMushaf-ink"
+          >
+            {showAdvancedControls ? 'إخفاء الأدوات' : 'عرض الأدوات'}
+            <ChevronDown className={`h-4 w-4 transition-transform ${showAdvancedControls ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
+
         {/* Row 2: Page Turning Stepper & Selectors (ZERO KEYBOARD INPUTS) */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className={`${showAdvancedControls ? 'flex' : 'hidden'} flex-wrap items-center justify-between gap-3 sm:flex`}>
           
           {/* Surah & Fast Jump Dropdowns (No keyboard typing required!) */}
           <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
@@ -263,20 +289,6 @@ export const MushafViewer: React.FC = () => {
             </div>
 
           </div>
-
-          {/* Voice Spotter: recite an ayah, jump to it */}
-          <button
-            type="button"
-            data-testid="ayah-spotter-open"
-            onClick={() => setSpotterOpen(true)}
-            disabled={micActive}
-            title="اتلُ أي آية من هذه الصفحة وسأحدد موضعها"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-mushaf-emerald/10 hover:bg-mushaf-emerald/20 border border-mushaf-emerald/40 text-mushaf-emerald dark:text-darkMushaf-emerald text-xs font-arabic font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Mic className="w-4 h-4" />
-            <span>أين أنا؟</span>
-            <span className="text-[10px] font-normal opacity-75">قل آية وسأحددها</span>
-          </button>
 
           {/* Stepper Page Navigation Buttons (Zero character entry) */}
           <div data-testid="page-navigation-controls" className="flex items-center gap-1.5">
@@ -356,14 +368,6 @@ export const MushafViewer: React.FC = () => {
       {/* Floating Recitation HUD (strictly active in Mushaf View) */}
       {mode !== 'transition' && <RecitationHUD />}
 
-      {/* "Which ayah did I just recite?" page spotter */}
-      {mode !== 'transition' && (
-        <AyahSpotter
-          open={isSpotterOpen}
-          onClose={() => setSpotterOpen(false)}
-          pageNumber={currentPage}
-        />
-      )}
     </div>
   );
 };

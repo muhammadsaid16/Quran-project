@@ -3,11 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import { useRecitationStore, FSRSRating } from '@/stores/recitation-store';
 import { useActiveRecallStore } from '@/stores/active-recall-store';
-import { useSessionStore } from '@/stores/session-store';
-import { useHeatmapStore } from '@/stores/heatmap-store';
-import { ReviewRating, ReviewLog } from '@/db';
+import { persistEvaluatedSession } from './recitation-persistence';
 import { computeReviewStats, deriveSuggestedRating } from './review-stats';
-import { useAchievementStore } from '@/stores/achievement-store';
 import { formatDetectedWord } from '@/alignment';
 import {
   RotateCcw,
@@ -31,24 +28,41 @@ export const VisualReviewPanel: React.FC = () => {
     isReviewOpen,
     setIsReviewOpen,
     evaluatedWords,
-    alignmentAccuracy,
     recognitionConfidence,
     recognizedText: storeRecognizedText,
     referenceText: storeReferenceText,
-    setLastFsrsRating,
     resetRecitation,
-    recordRecitationComplete,
   } = useRecitationStore();
 
   const {
-    mode,
     currentAyah,
-    recordAcquisitionResult,
-    nextRetentionCard,
   } = useActiveRecallStore();
 
-  const { incrementRecitedCount } = useSessionStore();
   const [playingWordKey, setPlayingWordKey] = useState<string | null>(null);
+
+  const distinctAyahs = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of evaluatedWords) {
+      if (w.ayahNumber) {
+        set.add(`${w.surahNumber || currentAyah?.surahNumber || 1}:${w.ayahNumber}`);
+      }
+    }
+    return Array.from(set);
+  }, [evaluatedWords, currentAyah]);
+
+  const ayahSubtitle = useMemo(() => {
+    if (distinctAyahs.length > 1) {
+      const numbers = distinctAyahs.map((k: string) => Number(k.split(':')[1])).sort((a: number, b: number) => a - b);
+      const minA = numbers[0];
+      const maxA = numbers[numbers.length - 1];
+      const sName = currentAyah?.surahNameArabic || 'السورة';
+      return `سورة ${sName} • الآيات من ${minA} إلى ${maxA}`;
+    }
+    if (currentAyah) {
+      return `سورة ${currentAyah.surahNameArabic} • الآية ${currentAyah.ayahNumber}`;
+    }
+    return 'مقارنة استرجاع الآيات من الذاكرة بالنص المرجعي';
+  }, [distinctAyahs, currentAyah]);
 
   if (!isReviewOpen || evaluatedWords.length === 0) {
     return null;
@@ -91,80 +105,13 @@ export const VisualReviewPanel: React.FC = () => {
       .filter(Boolean)
       .join(' ');
 
-  const distinctAyahs = useMemo(() => {
-    const set = new Set<string>();
-    for (const w of evaluatedWords) {
-      if (w.ayahNumber) {
-        set.add(`${w.surahNumber || currentAyah?.surahNumber || 1}:${w.ayahNumber}`);
-      }
-    }
-    return Array.from(set);
-  }, [evaluatedWords, currentAyah]);
-
   const handleApplyRating = (rating: FSRSRating) => {
-    setLastFsrsRating(rating);
-    incrementRecitedCount();
-
-    // Persist REAL word-level facts, not just rating-derived zeros:
-    // every non-correct word (including 'uncertain') becomes an audited
-    // error position, and an acoustically uncertain session is forced to
-    // 'needs_review' so strict achievements (Flawless/Precision/Mastery)
-    // can never count it — the FSRS rating alone must not mask uncertainty.
-    const isUncertainVerdict = isAcousticUncertain && rating !== 1;
-    const errorPositions = evaluatedWords
-      .filter((w) => w.status !== 'correct')
-      .map((w) => ({
-        word_index: w.wordIndex,
-        expected: w.uthmaniText,
-        actual: w.detectedPhonemes || undefined,
-        error_type:
-          w.status as ReviewLog['error_positions'][number]['error_type'],
-      }));
-    const sessionMetadata = {
-      recording_duration_ms: (evaluatedWords.length || 1) * 600,
-      alignment_confidence: alignmentAccuracy / 100,
-      error_count: stats.errorCount + (isUncertainVerdict ? stats.uncertain : 0),
-      error_positions: errorPositions,
-      result_status: isUncertainVerdict ? ('needs_review' as const) : undefined,
-    };
-
-    if (distinctAyahs.length > 0) {
-      for (const verseKey of distinctAyahs) {
-        useHeatmapStore.getState().recordReviewAndUpdate(verseKey, rating as ReviewRating, sessionMetadata).catch(console.error);
-      }
-    } else if (currentAyah) {
-      const verseKey = `${currentAyah.surahNumber}:${currentAyah.ayahNumber}`;
-      useHeatmapStore.getState().recordReviewAndUpdate(verseKey, rating as ReviewRating, sessionMetadata).catch(console.error);
-    }
-
-    // Acquisition "flawless" obeys the SAME rule as achievements: an
-    // acoustically uncertain session can never count as mastery evidence.
-    const flawless = rating >= 3 && isFlawless;
-    const perfectAyahCount = flawless ? distinctAyahs.length : 0;
-    recordRecitationComplete(distinctAyahs.length || 1, perfectAyahCount, 600, distinctAyahs.map((k: string) => Number(k.split(':')[1])));
-
-    if (mode === 'acquisition') {
-      recordAcquisitionResult(flawless);
-    } else if (mode === 'retention') {
-      nextRetentionCard();
-    }
-
+    void persistEvaluatedSession({
+      explicitRating: rating,
+      advanceWorkflow: true,
+    });
     setIsReviewOpen(false);
   };
-
-  const ayahSubtitle = useMemo(() => {
-    if (distinctAyahs.length > 1) {
-      const numbers = distinctAyahs.map((k: string) => Number(k.split(':')[1])).sort((a: number, b: number) => a - b);
-      const minA = numbers[0];
-      const maxA = numbers[numbers.length - 1];
-      const sName = currentAyah?.surahNameArabic || 'السورة';
-      return `سورة ${sName} • الآيات من ${minA} إلى ${maxA}`;
-    }
-    if (currentAyah) {
-      return `سورة ${currentAyah.surahNameArabic} • الآية ${currentAyah.ayahNumber}`;
-    }
-    return 'مقارنة استرجاع الآيات من الذاكرة بالنص المرجعي';
-  }, [distinctAyahs, currentAyah]);
 
   return (
     <div
@@ -352,8 +299,8 @@ export const VisualReviewPanel: React.FC = () => {
 
             <div className="p-4 rounded-2xl bg-white dark:bg-darkMushaf-card border border-mushaf-border/80 shadow-sm font-uthmani text-2xl sm:text-3xl leading-[2.6] text-center flex flex-wrap justify-center items-center gap-x-3 gap-y-4">
               {evaluatedWords.map((word, idx) => {
-                const isCorrect = word.status === 'correct' || word.status === 'omission';
-                const isOmission = false;
+                const isCorrect = word.status === 'correct';
+                const isOmission = word.status === 'omission';
                 const isStumble = word.status === 'substitution' || word.status === 'repetition';
                 const isUncertain = word.status === 'uncertain';
                 const detectedArabic = formatDetectedWord(word.detectedPhonemes);

@@ -10,6 +10,8 @@ export function getAyahWords(surahNumber: number, ayahNumber: number): QuranWord
   const surahMeta = SURAHS[surahNumber - 1];
   if (!surahMeta) return words;
 
+  const hasPrependedBasmalah = surahNumber > 1 && surahNumber !== 9 && ayahNumber === 1;
+
   for (let p = surahMeta.pageStart; p <= surahMeta.pageEnd; p++) {
     const pageData = MEDINA_PAGES[p];
     if (!pageData) continue;
@@ -18,6 +20,9 @@ export function getAyahWords(surahNumber: number, ayahNumber: number): QuranWord
       if (line.type === 'text' && line.words) {
         for (const w of line.words) {
           if (w.surahNumber === surahNumber && w.ayahNumber === ayahNumber && !w.isAyahMarker) {
+            if (hasPrependedBasmalah && w.wordIndex <= 3) {
+              continue;
+            }
             words.push(w);
           }
         }

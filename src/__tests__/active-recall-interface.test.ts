@@ -335,9 +335,13 @@ describe('Milestone 4: Active Recall Interface (WHI-39)', () => {
       expect(useActiveRecallStore.getState().consecutiveFlawlessCount).toBe(1);
       expect(useActiveRecallStore.getState().acquisitionStep).toBe('review');
 
-      // Attempt 2 (flawless) -> triggers mastered
+      // Attempt 2 (flawless) -> enters Break-the-Melody transition challenge gate
       store.recordAcquisitionResult(true);
       expect(useActiveRecallStore.getState().consecutiveFlawlessCount).toBe(2);
+      expect(useActiveRecallStore.getState().acquisitionStep).toBe('transition_challenge');
+
+      // Completing transition challenge triggers mastered
+      store.completeTransitionChallenge(true);
       expect(useActiveRecallStore.getState().acquisitionStep).toBe('mastered');
 
       // Stumble resets flawless counter
