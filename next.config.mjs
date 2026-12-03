@@ -2,7 +2,10 @@
 const nextConfig = {
   output: 'export',
   reactStrictMode: true,
-  swcMinify: true,
+  turbopack: {
+    root: process.cwd(),
+  },
+  allowedDevOrigins: ['127.0.0.1', 'localhost'],
   transpilePackages: ['ts-fsrs'],
   // Support WebAssembly and AudioWorklet for on-device inference
   webpack: (config, { isServer }) => {

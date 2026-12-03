@@ -16,31 +16,15 @@ export interface GenerateShareCardOptions {
 const TIER_COLORS = {
   bronze: {
     primary: '#D97706',
-    secondary: '#B45309',
-    glow: 'rgba(217, 119, 6, 0.35)',
-    gradientStart: '#78350F',
-    gradientEnd: '#451A03',
   },
   silver: {
     primary: '#94A3B8',
-    secondary: '#64748B',
-    glow: 'rgba(148, 163, 184, 0.35)',
-    gradientStart: '#334155',
-    gradientEnd: '#1E293B',
   },
   gold: {
     primary: '#F59E0B',
-    secondary: '#D97706',
-    glow: 'rgba(245, 158, 11, 0.45)',
-    gradientStart: '#854D0E',
-    gradientEnd: '#422006',
   },
   diamond: {
     primary: '#06B6D4',
-    secondary: '#0891B2',
-    glow: 'rgba(6, 182, 212, 0.45)',
-    gradientStart: '#164E63',
-    gradientEnd: '#083344',
   },
 };
 
@@ -54,6 +38,7 @@ export async function generateAchievementCardPNG(
     tierLabel,
     unlockedAt,
     appName = 'باب الإتقان',
+    categoryLabel = 'إنجاز موثّق',
   } = options;
 
   const canvas = document.createElement('canvas');
@@ -67,143 +52,118 @@ export async function generateAchievementCardPNG(
 
   const theme = TIER_COLORS[tier] || TIER_COLORS.gold;
 
-  // 1. Deep Dark Background
-  const bgGrad = ctx.createLinearGradient(0, 0, width, height);
-  bgGrad.addColorStop(0, '#0B0F17');
-  bgGrad.addColorStop(0.5, '#121A29');
-  bgGrad.addColorStop(1, '#080C14');
-  ctx.fillStyle = bgGrad;
+  // A calm, solid emerald canvas keeps the Arabic typography clear at preview size.
+  ctx.fillStyle = '#10251F';
   ctx.fillRect(0, 0, width, height);
 
-  // 2. Center Radial Glow matching Tier
-  const radialGlow = ctx.createRadialGradient(
-    width / 2,
-    height / 2 - 20,
-    30,
-    width / 2,
-    height / 2 - 20,
-    360
-  );
-  radialGlow.addColorStop(0, theme.glow);
-  radialGlow.addColorStop(1, 'transparent');
-  ctx.fillStyle = radialGlow;
-  ctx.fillRect(0, 0, width, height);
-
-  // 3. Elegant Outer Ornate Border
+  // A single framed surface and small corner ornaments give the card structure
+  // without competing with the achievement itself.
   ctx.save();
-  ctx.strokeStyle = 'rgba(227, 220, 185, 0.18)';
+  roundedRect(ctx, 20, 20, width - 40, height - 40, 28);
+  ctx.fillStyle = '#17372D';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(229, 185, 93, 0.78)';
   ctx.lineWidth = 2;
-  ctx.strokeRect(36, 36, width - 72, height - 72);
-
-  // Inner decorative border
-  ctx.strokeStyle = theme.primary;
+  ctx.stroke();
+  roundedRect(ctx, 34, 34, width - 68, height - 68, 21);
+  ctx.strokeStyle = 'rgba(229, 185, 93, 0.2)';
   ctx.lineWidth = 1;
-  ctx.strokeRect(44, 44, width - 88, height - 88);
+  ctx.stroke();
 
-  // Corner Accents
-  const cornerSize = 24;
   const corners = [
-    [44, 44],
-    [width - 44, 44],
-    [44, height - 44],
-    [width - 44, height - 44],
+    [54, 54],
+    [width - 54, 54],
+    [54, height - 54],
+    [width - 54, height - 54],
   ];
   ctx.fillStyle = theme.primary;
   corners.forEach(([cx, cy]) => {
     ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.restore();
 
-  // 4. Header: App Name & Subtitle
+  // Brand heading
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#E2E8F0';
-  ctx.font = 'bold 28px "IBM Plex Sans Arabic", "Cairo", sans-serif';
-  ctx.fillText(appName, width / 2, 95);
-
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = '15px "IBM Plex Sans Arabic", "Inter", sans-serif';
-  ctx.fillText('منصة باب الإتقان • نظام الاسترجاع النشط والتسميع الصوتي المتقن', width / 2, 125);
+  ctx.fillStyle = '#F7F3E8';
+  ctx.font = 'bold 30px "IBM Plex Sans Arabic", "Cairo", sans-serif';
+  ctx.fillText(appName, width / 2, 82);
+  ctx.fillStyle = '#B8C9BE';
+  ctx.font = '18px "IBM Plex Sans Arabic", "Inter", sans-serif';
+  ctx.fillText('رحلةٌ مباركة في حفظ كتاب الله', width / 2, 111);
   ctx.restore();
 
-  // 5. Tier Badge (Medal Pill)
+  // Tier and category label
   ctx.save();
   ctx.textAlign = 'center';
   ctx.direction = 'rtl';
-
-  // Pill Background
-  const pillWidth = 160;
-  const pillHeight = 36;
-  const pillX = (width - pillWidth) / 2;
-  const pillY = 170;
-  ctx.fillStyle = theme.primary;
-  ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillWidth, pillHeight, 18);
+  const pillWidth = 250;
+  roundedRect(ctx, (width - pillWidth) / 2, 132, pillWidth, 40, 20);
+  ctx.fillStyle = '#24483B';
   ctx.fill();
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = 'bold 16px "IBM Plex Sans Arabic", "Cairo", sans-serif';
-  ctx.fillText(`وسام ${tierLabel}`, width / 2, pillY + 24);
+  ctx.strokeStyle = 'rgba(229, 185, 93, 0.55)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#F0D48D';
+  ctx.font = 'bold 19px "IBM Plex Sans Arabic", "Cairo", sans-serif';
+  ctx.fillText(`${categoryLabel} · ${tierLabel}`, width / 2, 158);
   ctx.restore();
 
-  // 6. Central Achievement Medal Symbol
+  // Large, dimensional medal. All fills are solid; tier color is carried by
+  // the rim and ribbon so every tier stays visually related.
   ctx.save();
-  const medalCenterY = 275;
-  const medalRadius = 45;
-
-  // Medal circle shadow / glow
-  ctx.shadowColor = theme.primary;
-  ctx.shadowBlur = 25;
-  ctx.fillStyle = theme.gradientStart;
+  const medalCenterY = 240;
+  const medalRadius = 70;
+  ctx.fillStyle = theme.primary;
+  drawRibbon(ctx, width / 2 - 21, medalCenterY + 49, 18, 34);
+  drawRibbon(ctx, width / 2 + 3, medalCenterY + 49, 18, 34);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = '#D8B765';
   ctx.beginPath();
   ctx.arc(width / 2, medalCenterY, medalRadius, 0, Math.PI * 2);
   ctx.fill();
-
-  // Medal inner ring
   ctx.shadowBlur = 0;
-  ctx.strokeStyle = theme.primary;
+  ctx.strokeStyle = '#F7E8B8';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(width / 2, medalCenterY, medalRadius - 6, 0, Math.PI * 2);
+  ctx.arc(width / 2, medalCenterY, medalRadius - 9, 0, Math.PI * 2);
   ctx.stroke();
-
-  // Star / Trophy inside medal
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '36px sans-serif';
+  ctx.fillStyle = '#204839';
+  ctx.beginPath();
+  ctx.arc(width / 2, medalCenterY, medalRadius - 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#F8E7B4';
+  ctx.font = '64px serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('🏆', width / 2, medalCenterY);
   ctx.restore();
 
-  // 7. Achievement Title in Large Gold/Bright Typography
+  // Achievement title is the visual focus and stays readable in the small preview.
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#F8FAFC';
-  ctx.font = 'bold 44px "IBM Plex Sans Arabic", "Cairo", sans-serif';
-  ctx.fillText(`« ${title} »`, width / 2, 385);
-
-  // 8. Achievement Description
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '20px "IBM Plex Sans Arabic", "Cairo", sans-serif';
-  // Simple word wrapping for description
-  wrapText(ctx, description, width / 2, 440, 850, 32);
+  ctx.font = 'bold 64px "IBM Plex Sans Arabic", "Cairo", sans-serif';
+  ctx.fillText(title, width / 2, 390);
+  ctx.fillStyle = '#D9E3DC';
+  ctx.font = '27px "IBM Plex Sans Arabic", "Cairo", sans-serif';
+  wrapText(ctx, description, width / 2, 438, 900, 40);
   ctx.restore();
 
-  // 9. Footer: Verification, Date & App Watermark
+  // Verification footer
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'center';
-
-  // Divider Line
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.strokeStyle = 'rgba(229, 185, 93, 0.25)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(180, 560);
-  ctx.lineTo(width - 180, 560);
+  ctx.moveTo(150, 542);
+  ctx.lineTo(width - 150, 542);
   ctx.stroke();
 
   const formattedDate = unlockedAt
@@ -218,13 +178,12 @@ export async function generateAchievementCardPNG(
         day: 'numeric',
       });
 
-  ctx.fillStyle = '#10B981';
-  ctx.font = 'bold 16px "IBM Plex Sans Arabic", "Cairo", sans-serif';
-  ctx.fillText(`✓ تم الإنجاز والتوثيق بنجاح • ${formattedDate}`, width / 2, 600);
-
-  ctx.fillStyle = '#64748B';
-  ctx.font = '13px "IBM Plex Sans Arabic", "Inter", sans-serif';
-  ctx.fillText('تم التوليد بواسطة منصة مصحف الحفظ والاسترجاع (FSRS Memory Engine)', width / 2, 626);
+  ctx.fillStyle = '#9BD5B7';
+  ctx.font = 'bold 21px "IBM Plex Sans Arabic", "Cairo", sans-serif';
+  ctx.fillText(`✓ أُنجزت بعون الله · ${formattedDate}`, width / 2, 584);
+  ctx.fillStyle = '#B8C9BE';
+  ctx.font = '16px "IBM Plex Sans Arabic", "Inter", sans-serif';
+  ctx.fillText('باب الإتقان · حفظٌ أرسخ واسترجاعٌ أذكى', width / 2, 616);
   ctx.restore();
 
   return new Promise<Blob>((resolve, reject) => {
@@ -233,6 +192,35 @@ export async function generateAchievementCardPNG(
       else reject(new Error('Canvas toBlob failed'));
     }, 'image/png');
   });
+}
+
+function roundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+}
+
+function drawRibbon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + width, y);
+  ctx.lineTo(x + width, y + height);
+  ctx.lineTo(x + width / 2, y + height - 10);
+  ctx.lineTo(x, y + height);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function wrapText(

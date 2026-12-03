@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { getLocalStorageItem, setLocalStorageItem } from '@/lib/safe-storage';
 
 export type ThemeMode = 'light' | 'dark' | 'sepia' | 'high-contrast';
 export type ViewMode = 'dashboard' | 'mushaf' | 'heatmap' | 'achievements';
@@ -54,12 +55,23 @@ export const useSessionStore = create<SessionState>((set) => ({
         document.documentElement.classList.remove('dark');
       }
     }
+    if (typeof window !== 'undefined') {
+      setLocalStorageItem('bab-al-itqan:theme', theme);
+    }
   },
   initializeFromStorage: () => {
     if (typeof window === 'undefined') return;
-    const storedPage = Number(window.localStorage.getItem('bab-al-itqan:last-page'));
-    const storedSurah = Number(window.localStorage.getItem('bab-al-itqan:last-surah'));
+    const storedPage = Number(getLocalStorageItem('bab-al-itqan:last-page'));
+    const storedSurah = Number(getLocalStorageItem('bab-al-itqan:last-surah'));
+    const storedTheme = getLocalStorageItem('bab-al-itqan:theme');
+    const theme: ThemeMode =
+      storedTheme === 'dark' || storedTheme === 'sepia' || storedTheme === 'high-contrast'
+        ? storedTheme
+        : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark' || theme === 'high-contrast');
     set({
+      theme,
       ...(Number.isInteger(storedPage) && storedPage >= 1 && storedPage <= 604
         ? { currentPage: storedPage }
         : {}),
@@ -74,14 +86,14 @@ export const useSessionStore = create<SessionState>((set) => ({
     const page = Math.max(1, Math.min(604, currentPage));
     set({ currentPage: page });
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('bab-al-itqan:last-page', String(page));
+      setLocalStorageItem('bab-al-itqan:last-page', String(page));
     }
   },
   setCurrentSurah: (currentSurah) => {
     const surah = Math.max(1, Math.min(114, currentSurah));
     set({ currentSurah: surah });
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem('bab-al-itqan:last-surah', String(surah));
+      setLocalStorageItem('bab-al-itqan:last-surah', String(surah));
     }
   },
   setCurrentJuz: (currentJuz) => set({ currentJuz: Math.max(1, Math.min(30, currentJuz)) }),

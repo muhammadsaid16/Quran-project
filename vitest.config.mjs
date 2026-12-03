@@ -13,6 +13,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/__tests__/**/*.test.ts', 'tests/**/*.spec.ts'],
+    exclude: ['tests/playwright/**'],
     testTimeout: 30000,
     fileParallelism: false,
   },

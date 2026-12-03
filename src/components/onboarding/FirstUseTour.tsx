@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useActiveRecallStore } from '@/stores/active-recall-store';
 import { useSessionStore } from '@/stores/session-store';
+import { getLocalStorageItem, setLocalStorageItem } from '@/lib/safe-storage';
 import { ArrowLeft, BookOpen, CheckCircle2, Download, Mic, Sparkles } from 'lucide-react';
 
 const STORAGE_KEY = 'bab-al-itqan:first-use-tour:v1';
@@ -35,12 +36,12 @@ export const FirstUseTour: React.FC = () => {
   const { setActiveView } = useSessionStore();
 
   const finish = useCallback(() => {
-    window.localStorage.setItem(STORAGE_KEY, 'completed');
+    setLocalStorageItem(STORAGE_KEY, 'completed');
     setIsOpen(false);
   }, []);
 
   useEffect(() => {
-    const completed = window.localStorage.getItem(STORAGE_KEY) === 'completed';
+    const completed = getLocalStorageItem(STORAGE_KEY) === 'completed';
     setIsOpen(!completed);
   }, []);
 

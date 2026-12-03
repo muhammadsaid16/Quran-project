@@ -168,25 +168,25 @@ export function tierColors(tier: AchievementTier): { bg: string; text: string; b
   switch (tier) {
     case 'bronze':
       return {
-        bg: 'bg-amber-50/90 dark:bg-gradient-to-br dark:from-amber-950/40 dark:to-slate-900',
+        bg: 'bg-amber-50/90 dark:bg-amber-950/40',
         text: 'text-amber-800 dark:text-amber-300',
         border: 'border-amber-300 dark:border-amber-600/50',
       };
     case 'silver':
       return {
-        bg: 'bg-slate-50/90 dark:bg-gradient-to-br dark:from-slate-800/60 dark:to-slate-900',
+        bg: 'bg-slate-50/90 dark:bg-slate-800/60',
         text: 'text-slate-800 dark:text-slate-200',
         border: 'border-slate-300 dark:border-slate-600/70',
       };
     case 'gold':
       return {
-        bg: 'bg-yellow-50/90 dark:bg-gradient-to-br dark:from-yellow-950/40 dark:to-slate-900',
+        bg: 'bg-yellow-50/90 dark:bg-yellow-950/40',
         text: 'text-yellow-800 dark:text-yellow-300',
         border: 'border-yellow-400 dark:border-yellow-500/50',
       };
     case 'diamond':
       return {
-        bg: 'bg-cyan-50/90 dark:bg-gradient-to-br dark:from-cyan-950/40 dark:to-slate-900',
+        bg: 'bg-cyan-50/90 dark:bg-cyan-950/40',
         text: 'text-cyan-800 dark:text-cyan-300',
         border: 'border-cyan-400 dark:border-cyan-500/50',
       };

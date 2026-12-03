@@ -371,7 +371,7 @@ export const MushafSpread: React.FC<MushafSpreadProps> = ({ isRecallModeActive =
     <div
       ref={surfaceRef}
       data-testid="mushaf-spread"
-      className="relative w-full touch-pan-y select-none"
+      className="mushaf-spread relative w-full touch-pan-y select-none"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
