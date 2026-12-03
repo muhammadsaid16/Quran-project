@@ -224,6 +224,16 @@ export const RecitationHUD: React.FC = () => {
 
     if (mode === 'retention') {
       nextRetentionCard();
+      // The retention queue is ordered by due urgency, not by page, so the
+      // next card can live on a different page. Move the Mushaf with it —
+      // otherwise the HUD prompts for an ayah that is not on screen and the
+      // locator can never anchor it.
+      const nextCard = useActiveRecallStore.getState().currentAyah;
+      if (nextCard && nextCard.pageNumber >= 1) {
+        const session = useSessionStore.getState();
+        session.setCurrentPage(nextCard.pageNumber);
+        session.setCurrentSurah(nextCard.surahNumber);
+      }
       return;
     }
 

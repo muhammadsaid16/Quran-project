@@ -185,10 +185,16 @@ export function runSpring(options: SpringOptions): SpringHandle {
     lastTick = performance.now();
     accumulator = 0;
     scheduleFrame();
+    // The fallback clock belongs to start(), not to the constructor: advance()
+    // clears it when the spring rests, and retarget() calls start() again.
+    // Without this, a retarget after rest had no timer to rescue it in a
+    // backgrounded tab where requestAnimationFrame is throttled.
+    if (timer === null) {
+      timer = setInterval(fallback, 16);
+    }
   };
 
   start();
-  timer = setInterval(fallback, 16);
 
   return {
     get value() {

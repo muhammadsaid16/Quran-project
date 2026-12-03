@@ -162,24 +162,20 @@ export const useRecitationStore = create<RecitationState>((set) => ({
       for (const w of words) {
         const aNum = w.ayahNumber ?? ayahNumber;
         const sNum = w.surahNumber ?? surahNumber;
+        // The Mushaf renders each word under its PAGE index, which can differ
+        // from the reference index (prepended Basmalah, standalone waqf marks).
+        // Key every lookup by the page index when it is known and fall back to
+        // the reference index otherwise. Never write both spaces into this flat
+        // map: a page-index key can equal a different word's reference-index
+        // key, silently overwriting that word's status.
+        const renderIndex = w.pageWordIndex ?? w.wordIndex;
         if (aNum !== undefined) {
-          map[`${aNum}:${w.wordIndex}`] = w.status;
+          map[`${aNum}:${renderIndex}`] = w.status;
           if (sNum !== undefined) {
-            map[`${sNum}:${aNum}:${w.wordIndex}`] = w.status;
+            map[`${sNum}:${aNum}:${renderIndex}`] = w.status;
           }
         }
-        map[`word:${w.wordIndex}`] = w.status;
-
-        // The Mushaf renders the word under its PAGE index, which differs from
-        // the reference index (Basmalah prefix, waqf marks). Store the status
-        // under the page index as well so the highlight lands on the right word.
-        if (w.pageWordIndex !== undefined && aNum !== undefined) {
-          map[`${aNum}:${w.pageWordIndex}`] = w.status;
-          if (sNum !== undefined) {
-            map[`${sNum}:${aNum}:${w.pageWordIndex}`] = w.status;
-          }
-          map[`word:${w.pageWordIndex}`] = w.status;
-        }
+        map[`word:${renderIndex}`] = w.status;
       }
       return {
         evaluatedWords: words,

@@ -150,11 +150,16 @@ export const OFFLINE_PACKAGE_CATEGORIES: OfflinePackageCategory[] = [
     subtitle: 'تحديد مواضع الكلمات وأخطاء التلاوة',
     description:
       'فهرس شامل يربط كل كلمة من كلمات المصحف البالغ عددها 77,430 كلمة بموضعها الزمني والصوتي، لاكتشاف أخطاء السقط أو الإبدال والتوقفات غير الصحيحة لحظياً أثناء القراءة.',
-    sizeMB: 0.8,
-    sizeBytes: 822296,
+    sizeMB: 5.65,
+    sizeBytes: 5929007,
     badge: 'الفهرس القرآني',
     icon: 'book',
     files: [
+      {
+        url: '/models/ordered_quran_phonemes.json',
+        expectedSize: 5106711,
+        label: 'قاعدة الفونيمات القرآنية المرجعية',
+      },
       {
         url: '/models/word_token_bounds.json',
         expectedSize: 822296,
@@ -279,16 +284,11 @@ export const TOTAL_OFFLINE_SIZE_MB = Number(
 export async function isOfflinePackageCached(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
 
-  // Fast path: localStorage indicator
-  try {
-    if (localStorage.getItem(OFFLINE_INSTALLED_STORAGE_KEY) === 'true') {
-      return true;
-    }
-  } catch {
-    // Ignore storage errors
-  }
-
-  // Verification path: check if assembled Zipformer model or chunks exist in CacheStorage
+  // Always verify against CacheStorage. The localStorage flag is only a
+  // marker written at install time: the browser can evict quota-managed
+  // Cache Storage under disk pressure while leaving localStorage intact, so
+  // trusting the flag alone would report "installed" for a package whose
+  // model and WASM assets are gone.
   if (typeof caches !== 'undefined') {
     try {
       const modelsCache = await caches.open(MODELS_CACHE_NAME);
@@ -307,6 +307,14 @@ export async function isOfflinePackageCached(): Promise<boolean> {
     } catch {
       // Ignore cache match errors
     }
+  }
+
+  // Verification failed: make sure a stale flag cannot report a broken
+  // installation as healthy.
+  try {
+    localStorage.removeItem(OFFLINE_INSTALLED_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
   }
 
   return false;
@@ -474,8 +482,24 @@ export async function downloadAndCacheOfflinePackage(
           const modelsCache = await caches.open(MODELS_CACHE_NAME);
           await modelsCache.put(ZIPFORMER_MODEL_CACHE_KEY, new Response(assembled.buffer));
         } catch (err) {
-          console.warn('[Offline Installer] Failed to write assembled model cache:', err);
+          // Non-fatal, but never silent: the per-chunk entries are cached and
+          // the service worker serves them offline, so the engine can still
+          // assemble the model at runtime.
+          console.warn(
+            '[Offline Installer] Assembled-model cache write failed; ' +
+              'falling back to the cached Zipformer chunks (still usable offline):',
+            err
+          );
         }
+      } else {
+        console.warn(
+          '[Offline Installer] Zipformer chunk total ' +
+            totalSize +
+            ' != expected ' +
+            ZIPFORMER_EXPECTED_SIZE +
+            '; skipping the assembled-model cache. ' +
+            'The cached chunks will be used offline instead.'
+        );
       }
       zipformerChunkBuffers.length = 0;
     }

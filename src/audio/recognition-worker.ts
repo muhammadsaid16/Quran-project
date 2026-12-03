@@ -3,62 +3,160 @@
  *
  * Runs completely off the main UI thread to prevent UI micro-stutters or frame drops.
  * Emits incremental token events, timestamps, and confidence scores as audio chunks arrive.
+ *
+ * Message contract
+ * ----------------
+ * The worker accepts BOTH envelopes so it can be driven by either the raw
+ * AudioWorklet (`{ type, pcm, rms, ... }`) or the normalised
+ * (`{ type, payload: { ... } }`) form:
+ *
+ *   in : { type: 'init', modelPath?, modelChunks?, tokensPath?, wasmPath?, config? }
+ *        { type: 'start_stream' }
+ *        { type: 'audio_chunk', pcm, sampleRate?, isFinal? }
+ *        { type: 'stop_stream' } | { type: 'reset' } | { type: 'free' }
+ *   out: { type: 'ready' | 'stream_started' | 'token' | 'partial_result'
+ *                | 'final_result' | 'stream_reset' | 'freed' | 'error' }
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export const RECOGNITION_WORKER_CODE = `
 let sherpa = null;
+let mod = null;
 let recognizer = null;
 let activeStream = null;
 let lastEmittedTokenIndex = 0;
 let streamStartTime = 0;
 let totalAudioSamplesProcessed = 0;
 
+/** Accepts both { type, payload } and the flat AudioWorklet message shape. */
+function normalizeMessage(event) {
+  const data = (event && event.data) || {};
+  const payload =
+    data.payload && typeof data.payload === 'object' ? data.payload : data;
+  return { type: data.type, payload: payload };
+}
+
+function toAbsolute(path) {
+  if (!path) return path;
+  return path.charAt(0) === '/' ? path : '/' + path;
+}
+
+/** Resolves a root-relative path against the page origin (blob workers). */
+function absoluteUrl(path) {
+  const p = toAbsolute(path);
+  const origin = (self.location && self.location.origin) || '';
+  if (origin && origin !== 'null') return origin + p;
+  return p;
+}
+
+async function loadWasmModule(wasmPath) {
+  if (sherpa && mod) return sherpa;
+
+  // The Sherpa loader is an ES module (index.js ends with an export), so
+  // importScripts() cannot load it. Dynamic import() works in a worker.
+  const dynamicImport = new Function('url', 'return import(url)');
+  const namespace = await dynamicImport(absoluteUrl(wasmPath || '/sherpa-wasm/index.js'));
+
+  if (!namespace || typeof namespace.initASRModule !== 'function') {
+    throw new Error('Sherpa WASM loader did not expose initASRModule()');
+  }
+
+  sherpa = namespace;
+  mod = await namespace.initASRModule();
+  return namespace;
+}
+
+async function fetchBytes(url) {
+  const resp = await fetch(url);
+  const contentType = resp.headers.get('content-type') || '';
+  if (!resp.ok || contentType.indexOf('text/html') !== -1) {
+    throw new Error('Failed to fetch ' + url + ' (' + resp.status + ')');
+  }
+  return new Uint8Array(await resp.arrayBuffer());
+}
+
+async function initRecognizer(payload) {
+  const config = payload.config || {};
+  await loadWasmModule(payload.wasmPath);
+
+  const chunkUrls =
+    Array.isArray(payload.modelChunks) && payload.modelChunks.length > 0
+      ? payload.modelChunks
+      : null;
+
+  let modelBytes;
+  if (chunkUrls) {
+    const parts = await Promise.all(chunkUrls.map(function (u) {
+      return fetchBytes(absoluteUrl(u));
+    }));
+    const total = parts.reduce(function (sum, part) {
+      return sum + part.byteLength;
+    }, 0);
+    modelBytes = new Uint8Array(total);
+    let offset = 0;
+    for (let i = 0; i < parts.length; i++) {
+      modelBytes.set(parts[i], offset);
+      offset += parts[i].byteLength;
+    }
+  } else {
+    const single = payload.modelPath || '/models/zipformer_p_arabic_v3.2.int8.onnx';
+    modelBytes = await fetchBytes(absoluteUrl(single));
+  }
+
+  const tokensUrl = absoluteUrl(payload.tokensPath || '/models/tokens.txt');
+  const tokensResp = await fetch(tokensUrl);
+  const tokensText = await tokensResp.text();
+  if (!tokensResp.ok || !tokensText || tokensText.length < 50) {
+    throw new Error('Failed to fetch tokens from ' + tokensUrl);
+  }
+
+  try { mod.FS_unlink('/worker_model.onnx'); } catch (ignored) {}
+  try { mod.FS_unlink('/worker_tokens.txt'); } catch (ignored) {}
+
+  mod.FS_createDataFile('/', 'worker_model.onnx', modelBytes, true, true, true);
+  mod.FS_createDataFile(
+    '/',
+    'worker_tokens.txt',
+    new TextEncoder().encode(tokensText),
+    true,
+    true,
+    true
+  );
+
+  const createOnlineRecognizer = sherpa.createOnlineRecognizer;
+  if (typeof createOnlineRecognizer !== 'function') {
+    throw new Error('Sherpa module did not expose createOnlineRecognizer()');
+  }
+  const types = sherpa.OnlineRecognizerTypes || {};
+
+  recognizer = createOnlineRecognizer(mod, {
+    type: types.Zipformer2CTC,
+    featConfig: {
+      sampleRate: config.sampleRate || 16000,
+      featureDim: config.featureDim || 80,
+    },
+    modelConfig: {
+      zipformer2Ctc: { model: '/worker_model.onnx' },
+      tokens: '/worker_tokens.txt',
+      numThreads: config.numThreads || 1,
+      provider: 'cpu',
+      debug: 0,
+    },
+    decodingMethod: config.decodingMethod || 'greedy_search',
+    enableEndpoint: 0,
+  });
+}
+
 self.onmessage = async (event) => {
-  const { type, payload } = event.data;
+  const message = normalizeMessage(event);
+  const type = message.type;
+  const payload = message.payload || {};
 
   try {
     switch (type) {
       case 'init': {
-        const { modelPath, tokensPath, wasmPath, config } = payload;
-        
-        // Dynamically import or load sherpa-onnx in worker
-        if (typeof importScripts === 'function' && !sherpa) {
-          if (wasmPath) {
-            importScripts(wasmPath);
-          }
-        }
-        
-        // In Node worker or bundler-loaded worker
-        if (!sherpa) {
-          if (typeof self.sherpaOnnx !== 'undefined') {
-            sherpa = self.sherpaOnnx;
-          } else if (typeof require !== 'undefined') {
-            sherpa = require('sherpa-onnx');
-          }
-        }
-
-        if (sherpa) {
-          recognizer = sherpa.createOnlineRecognizer({
-            featConfig: {
-              sampleRate: (config && config.sampleRate) || 16000,
-              featureDim: (config && config.featureDim) || 80,
-            },
-            modelConfig: {
-              zipformer2Ctc: {
-                model: modelPath,
-              },
-              tokens: tokensPath,
-              numThreads: (config && config.numThreads) || 1,
-              provider: 'cpu',
-              debug: 0,
-            },
-            decodingMethod: (config && config.decodingMethod) || 'greedy_search',
-            enableEndpoint: 0,
-          });
-        }
-
+        await initRecognizer(payload);
         self.postMessage({ type: 'ready' });
         break;
       }
@@ -83,7 +181,12 @@ self.onmessage = async (event) => {
           return;
         }
 
-        const { pcm, sampleRate = 16000, isFinal = false } = payload;
+        const pcm = payload.pcm || payload.samples;
+        if (!pcm || typeof pcm.length !== 'number') {
+          return;
+        }
+        const sampleRate = payload.sampleRate || 16000;
+        const isFinal = payload.isFinal === true || payload.isFinal === 'true';
         totalAudioSamplesProcessed += pcm.length;
 
         // Feed waveform to OnlineStream
@@ -100,7 +203,7 @@ self.onmessage = async (event) => {
         if (result.tokens && result.tokens.length > lastEmittedTokenIndex) {
           for (let i = lastEmittedTokenIndex; i < result.tokens.length; i++) {
             const token = result.tokens[i];
-            const timestamp = (result.timestamps && result.timestamps[i]) ?? 0;
+            const timestamp = (result.timestamps && result.timestamps[i]) || 0;
             const rawConfidence = result.ys_probs && result.ys_probs[i];
             const confidence =
               typeof rawConfidence === 'number' && Number.isFinite(rawConfidence)
@@ -110,9 +213,9 @@ self.onmessage = async (event) => {
             self.postMessage({
               type: 'token',
               payload: {
-                token,
+                token: token,
                 timestampMs: Math.round(timestamp * 1000),
-                confidence,
+                confidence: confidence,
                 index: i,
                 isFinal: false,
               },
@@ -170,7 +273,7 @@ self.onmessage = async (event) => {
   } catch (err) {
     self.postMessage({
       type: 'error',
-      payload: { message: err.message || String(err) },
+      payload: { message: (err && err.message) || String(err) },
     });
   }
 };
@@ -197,7 +300,9 @@ function finishStream() {
         type: 'token',
         payload: {
           token: finalRes.tokens[i],
-          timestampMs: Math.round(((finalRes.timestamps && finalRes.timestamps[i]) ?? 0) * 1000),
+          timestampMs: Math.round(
+            ((finalRes.timestamps && finalRes.timestamps[i]) || 0) * 1000
+          ),
           confidence:
             typeof rawConfidence === 'number' && Number.isFinite(rawConfidence)
               ? Number(rawConfidence.toFixed(4))
@@ -218,7 +323,7 @@ function finishStream() {
       timestamps: finalRes.timestamps || [],
       confidences: finalRes.ys_probs || [],
       durationMs: audioDurationMs,
-      inferenceTimeMs,
+      inferenceTimeMs: inferenceTimeMs,
       realTimeFactor: Number(rtf.toFixed(4)),
     },
   });

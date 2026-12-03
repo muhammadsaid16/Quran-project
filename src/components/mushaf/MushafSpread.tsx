@@ -180,6 +180,12 @@ export const MushafSpread: React.FC<MushafSpreadProps> = ({ isRecallModeActive =
       springRef.current?.stop();
       springRef.current = null;
       turningRef.current = false;
+      // Snap the surface back to rest. Without this the DOM keeps the
+      // mid-flight transforms and the incoming slot stays mounted, leaving the
+      // spread frozen half-turned when the external target is the base page.
+      tRef.current = 0;
+      setTurning(false);
+      applyTransforms(0, slotsRef.current.dir);
     }
 
     if (currentPage === a) return;

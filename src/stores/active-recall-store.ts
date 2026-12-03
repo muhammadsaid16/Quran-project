@@ -325,6 +325,9 @@ export const useActiveRecallStore = create<ActiveRecallState>((set, get) => ({
           retentionQueueIndex: nextIdx,
           currentAyah: state.retentionQueue[nextIdx],
           isHintRevealed: false,
+          // Each due card is an independent active-recall attempt: the previous
+          // card's "recited up to here" anchor must not reveal this one.
+          revealFromKey: null,
           revealedAyahIds: [],
           revealedWordIndices: {},
         };
@@ -340,6 +343,7 @@ export const useActiveRecallStore = create<ActiveRecallState>((set, get) => ({
           retentionQueueIndex: prevIdx,
           currentAyah: state.retentionQueue[prevIdx],
           isHintRevealed: false,
+          revealFromKey: null,
           revealedAyahIds: [],
           revealedWordIndices: {},
         };

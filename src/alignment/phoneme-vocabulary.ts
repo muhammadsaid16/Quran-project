@@ -103,13 +103,23 @@ export class PhonemeVocabulary {
    * E.g. 'ںںں' vs 'ن', '۾۾۾' vs 'م', 'نَ' vs 'ں'.
    */
   public static isGhunnahVariant(a: string, b: string): boolean {
-    const isNoonA = a.includes('ں') || a.includes('ن');
-    const isNoonB = b.includes('ں') || b.includes('ن');
-    if (isNoonA && isNoonB) return true;
+    // Compare the bare consonant, not the whole token: 'نَ' vs 'نِ' is a
+    // harakah mistake (distance 0.30), not a nasalization variant. Only the
+    // nasalization markers themselves ('ں'/'۾') are variants of their base
+    // letters. Returning true for any two tokens containing noon/meem made
+    // every vowel slip on those letters vanish into a 0.20 "match".
+    const stripMarks = (t: string) =>
+      t.replace(/[\u064B-\u065F\u0670]/g, '');
+    const stripA = stripMarks(a);
+    const stripB = stripMarks(b);
 
-    const isMeemA = a.includes('۾') || a.includes('م');
-    const isMeemB = b.includes('۾') || b.includes('م');
-    if (isMeemA && isMeemB) return true;
+    const isNoonA = stripA.includes('ں') || stripA.includes('ن');
+    const isNoonB = stripB.includes('ں') || stripB.includes('ن');
+    if (isNoonA && isNoonB && stripA !== stripB) return true;
+
+    const isMeemA = stripA.includes('۾') || stripA.includes('م');
+    const isMeemB = stripB.includes('۾') || stripB.includes('م');
+    if (isMeemA && isMeemB && stripA !== stripB) return true;
 
     return false;
   }

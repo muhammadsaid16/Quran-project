@@ -138,6 +138,7 @@ export class FSRSScheduler {
       state: updatedFsrsCard.state as FSRSState,
       last_review: reviewTime,
       retrievability: Math.round(retrievability * 10000) / 10000,
+      learning_steps: updatedFsrsCard.learning_steps,
     };
 
     return {
@@ -241,7 +242,11 @@ export class FSRSScheduler {
       lapses: card.lapses,
       state: card.state as State,
       last_review: card.last_review ? new Date(card.last_review) : undefined,
-      learning_steps: card.state === State.Learning ? 1 : 0,
+      // Preserve the real learning-step index. Deriving it from `state` made
+      // every Learning card look like step 1, so rating Again at step 0 and
+      // then Good graduated the card to Review (a full day) instead of
+      // continuing the 10-minute learning step.
+      learning_steps: card.learning_steps ?? 0,
     };
   }
 

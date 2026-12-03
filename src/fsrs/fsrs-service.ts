@@ -165,12 +165,16 @@ export class FSRSService {
       defaultFsrsEngine
     );
 
-    // 4. Determine result status
+    // 4. Determine result status (caller override wins: an acoustically
+    // uncertain transition must never be persisted as 'passed')
     let resultStatus: ReviewResultStatus = 'passed';
     if (ratingResult.rating === 1) {
       resultStatus = 'failed';
     } else if (ratingResult.rating === 2) {
       resultStatus = 'needs_review';
+    }
+    if (input.resultStatusOverride) {
+      resultStatus = input.resultStatusOverride;
     }
 
     // 5. Construct review log
@@ -185,7 +189,9 @@ export class FSRSService {
       inference_duration_ms: input.inferenceDurationMs ?? 0,
       alignment_confidence:
         input.alignmentResult?.confidence ?? input.metrics?.confidence ?? 1.0,
-      error_count: ratingResult.metrics.omissions + ratingResult.metrics.substitutions,
+      error_count:
+        input.metrics?.errorCount ??
+        ratingResult.metrics.omissions + ratingResult.metrics.substitutions,
       error_positions: input.metrics?.errorPositions ?? [],
       result_status: resultStatus,
     };

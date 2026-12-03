@@ -67,6 +67,16 @@
 
 /* High Contrast Mode Tokens */
 [data-theme="high-contrast"] {
+  /* Override the tokens the app actually consumes. The legacy --bg-color /
+     --text-color names below were never referenced, so selecting this theme
+     used to render exactly like dark mode. */
+  --app-background: #000000;
+  --app-surface: #0a0a0a;
+  --app-ink: #ffffff;
+  --app-muted: #e5e5e5;
+  --app-border: #ffff00;
+  --app-emerald: #00ff66;
+  --app-gold: #ffff00;
   --bg-color: #000000;
   --text-color: #FFFFFF;
   --border-color: #FFFF00;
@@ -74,11 +84,36 @@
   --emerald-color: #00FF66;
 }
 
+/* `html[...] body` outranks `.dark body`, which is declared later and would
+   otherwise pin the body to the dark palette even in these themes. */
+html[data-theme="high-contrast"] body {
+  background-color: #000000;
+  color: #ffffff;
+  background-image: none;
+}
+
 /* Sepia Mode Tokens */
 [data-theme="sepia"] {
+  /* Override the tokens the app actually consumes — the legacy --bg-color /
+     --text-color names were never referenced, so sepia rendered as light. */
+  --app-background: #f4ecd8;
+  --app-surface: #fbf6e9;
+  --app-ink: #433422;
+  --app-muted: #7a6a52;
+  --app-border: #d3c4a5;
+  --app-emerald: #2f6b57;
+  --app-gold: #9a6b28;
   --bg-color: #F4ECD8;
   --text-color: #433422;
   --border-color: #D3C4A5;
+}
+
+html[data-theme="sepia"] body {
+  background-color: #f4ecd8;
+  color: #433422;
+  background-image:
+    radial-gradient(circle at 8% -10%, rgba(154, 107, 40, 0.12), transparent 30rem),
+    radial-gradient(circle at 96% 12%, rgba(47, 107, 87, 0.07), transparent 28rem);
 }
 
 body {

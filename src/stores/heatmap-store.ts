@@ -108,6 +108,44 @@ for (let p = 1; p <= 604; p++) {
 const initialSurahStats = HeatmapAnalyticsEngine.computeSurahStats(SURAHS, corpusAyahs, emptyCardsMap);
 const initialJuzStats = HeatmapAnalyticsEngine.computeJuzStats(initialPageStats);
 
+/**
+ * Records a batch of ayah reviews into the FSRS/Dexie tables and returns the
+ * rollback entries. Does NOT touch the store or reload the heatmap, so it can
+ * run inside a caller-owned transaction.
+ */
+async function recordReviewsIntoDb(
+  db: ReturnType<typeof getDatabase>,
+  items: BatchReviewItem[]
+): Promise<PersistedReviewEntry[]> {
+  const entries: PersistedReviewEntry[] = [];
+
+  for (const item of items) {
+    const cardId = FSRSScheduler.getCardId('ayah', item.verseKey);
+    const previousCard = (await db.memory_cards.get(cardId)) ?? null;
+    const meta = item.metadata ?? {};
+    const result = await FSRSService.recordAyahRecitation(db, {
+      targetId: item.verseKey,
+      targetType: 'ayah',
+      rating: item.rating,
+      recordingDurationMs: meta.recording_duration_ms,
+      inferenceDurationMs: meta.inference_duration_ms,
+      metrics: {
+        confidence: meta.alignment_confidence,
+        errorCount: meta.error_count,
+        errorPositions: meta.error_positions,
+      },
+      resultStatusOverride: meta.result_status,
+    });
+    entries.push({
+      verseKey: item.verseKey,
+      logId: result.reviewLog.log_id,
+      previousCard,
+    });
+  }
+
+  return entries;
+}
+
 export const useHeatmapStore = create<HeatmapStoreState>((set, get) => ({
   pageStats: initialPageStats,
   surahStats: initialSurahStats,
@@ -299,31 +337,8 @@ export const useHeatmapStore = create<HeatmapStoreState>((set, get) => ({
   recordBatchReviewsAndUpdate: async (items: BatchReviewItem[]) => {
     if (items.length === 0) return [];
     const db = getDatabase();
-    const entries: PersistedReviewEntry[] = [];
 
-    for (const item of items) {
-      const cardId = FSRSScheduler.getCardId('ayah', item.verseKey);
-      const previousCard = (await db.memory_cards.get(cardId)) ?? null;
-      const meta = item.metadata ?? {};
-      const result = await FSRSService.recordAyahRecitation(db, {
-        targetId: item.verseKey,
-        targetType: 'ayah',
-        rating: item.rating,
-        recordingDurationMs: meta.recording_duration_ms,
-        inferenceDurationMs: meta.inference_duration_ms,
-        metrics: {
-          confidence: meta.alignment_confidence,
-          errorCount: meta.error_count,
-          errorPositions: meta.error_positions,
-        },
-        resultStatusOverride: meta.result_status,
-      });
-      entries.push({
-        verseKey: item.verseKey,
-        logId: result.reviewLog.log_id,
-        previousCard,
-      });
-    }
+    const entries = await recordReviewsIntoDb(db, items);
 
     await get().loadHeatmapData();
     const selectedKey = get().selectedAyah?.verseKey;
@@ -338,19 +353,29 @@ export const useHeatmapStore = create<HeatmapStoreState>((set, get) => ({
     items: BatchReviewItem[]
   ) => {
     const db = getDatabase();
-    if (previousEntries.length > 0) {
-      await db.transaction('rw', [db.memory_cards, db.review_logs], async () => {
-        for (const prev of previousEntries) {
-          await db.review_logs.delete(prev.logId);
-          const cardId = FSRSScheduler.getCardId('ayah', prev.verseKey);
-          if (prev.previousCard) {
-            await db.memory_cards.put(prev.previousCard);
-          } else {
-            await db.memory_cards.delete(cardId);
-          }
+    let entries: PersistedReviewEntry[] = [];
+
+    // Roll back the old session and write the replacement in ONE transaction:
+    // if any part fails the whole replacement is discarded instead of leaving
+    // the deleted logs/cards half-restored against partially written reviews.
+    await db.transaction('rw', [db.memory_cards, db.review_logs], async () => {
+      for (const prev of previousEntries) {
+        await db.review_logs.delete(prev.logId);
+        const cardId = FSRSScheduler.getCardId('ayah', prev.verseKey);
+        if (prev.previousCard) {
+          await db.memory_cards.put(prev.previousCard);
+        } else {
+          await db.memory_cards.delete(cardId);
         }
-      });
+      }
+      entries = await recordReviewsIntoDb(db, items);
+    });
+
+    await get().loadHeatmapData();
+    const selectedKey = get().selectedAyah?.verseKey;
+    if (selectedKey && items.some((i) => i.verseKey === selectedKey)) {
+      await get().selectAyah(selectedKey);
     }
-    return get().recordBatchReviewsAndUpdate(items);
+    return entries;
   },
 }));

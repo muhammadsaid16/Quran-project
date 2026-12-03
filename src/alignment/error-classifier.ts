@@ -173,6 +173,14 @@ export class ErrorClassifier {
     if (tokens.length < 2) return repetitions;
 
     // A. Direct Token / N-Gram Repetition Detection in Hypothesis
+    // The reference itself can contain adjacent identical tokens (word
+    // boundaries, ghunnah, "قُل لَّهُم" -> لَ لَ). Those are correct
+    // recitation, not a stumble, so a doubled segment that already appears
+    // in the reference must not be flagged.
+    const referenceJoined =
+      alignment && alignment.steps.length > 0
+        ? alignment.steps.filter((s) => s.refToken).map((s) => s.refToken).join('')
+        : null;
     // Check window sizes from 1 up to half the length of tokens
     const maxWindow = Math.min(10, Math.floor(tokens.length / 2));
     for (let w = 1; w <= maxWindow; w++) {
@@ -181,6 +189,9 @@ export class ErrorClassifier {
         const seg2 = tokens.slice(i + w, i + 2 * w).join('');
 
         if (seg1 === seg2 && seg1.length > 0) {
+          if (referenceJoined !== null && referenceJoined.includes(seg1 + seg1)) {
+            continue;
+          }
           const phrase = tokens.slice(i, i + w).join(' ');
           if (!repetitions.includes(phrase)) {
             repetitions.push(phrase);

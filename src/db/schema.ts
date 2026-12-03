@@ -49,6 +49,12 @@ export interface MemoryCard {
   lapses: number;
   state: number; // 0: New, 1: Learning, 2: Review, 3: Relearning
   last_review: Date | string | null;
+  /**
+   * Index of the current step inside the FSRS learning/relearning ladder.
+   * Persisted because ts-fsrs needs the real step to continue a Learning
+   * card correctly; deriving it from `state` loses the ladder position.
+   */
+  learning_steps?: number;
   retrievability?: number; // Estimated retention probability (0.0 - 1.0)
 }
 

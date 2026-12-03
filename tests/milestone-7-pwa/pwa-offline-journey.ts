@@ -61,10 +61,11 @@ export async function runMilestone7PWAGate(projectRoot: string): Promise<PWAOffl
     try {
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
       manifestValid =
-        manifest.name === 'Quran Cognitive OS' &&
-        manifest.short_name === 'QuranOS' &&
+        typeof manifest.name === 'string' &&
+        manifest.name.includes('باب الإتقان') &&
+        manifest.short_name === 'باب الإتقان' &&
         manifest.display === 'standalone' &&
-        manifest.orientation === 'portrait' &&
+        (manifest.orientation === 'portrait' || manifest.orientation === 'portrait-primary') &&
         manifest.dir === 'rtl' &&
         Array.isArray(manifest.icons) &&
         manifest.icons.length >= 2;

@@ -147,6 +147,12 @@ export class AyahLocator {
         : this.pending;
     if (window.length < MIN_ANCHOR_TOKENS) return null;
 
+    // `locateInAyah` reports hypothesis indices relative to the window, but
+    // `pending` may be longer. Every trim and the "kept speaking" test below
+    // must use the absolute index, otherwise past SCAN_WINDOW_TOKENS tokens
+    // only a window-sized prefix is ever trimmed and completion fires early.
+    const windowOffset = this.pending.length - window.length;
+
     const scored = this.scoreCandidates(candidates, window);
 
     // ── 1. Anchor on a target when there is none yet ────────────────────
@@ -157,7 +163,7 @@ export class AyahLocator {
       this.entryReferenceWord = best.location.startReferenceWord;
       this.midAyahConfirmed = false;
       // Drop the speech that belongs to an earlier ayah.
-      this.trimPending(best.location.startHypothesisIndex);
+      this.trimPending(windowOffset + best.location.startHypothesisIndex);
       return this.buildResult(best.location, true, false);
     }
 
@@ -171,11 +177,11 @@ export class AyahLocator {
         this.engine.getReferenceWords(activeKey).length - 1;
       if (
         activeScore.location.endReferenceWord === lastWordIndex &&
-        activeScore.location.lastMatchedHypIndex < this.pending.length - 1
+        windowOffset + activeScore.location.lastMatchedHypIndex < this.pending.length - 1
       ) {
         // The reciter finished this ayah and continued speaking.
         completed = true;
-        this.trimPending(activeScore.location.lastMatchedHypIndex + 1);
+        this.trimPending(windowOffset + activeScore.location.lastMatchedHypIndex + 1);
         this.committed = this.active;
       }
     }
@@ -192,7 +198,7 @@ export class AyahLocator {
       this.active = bestForward.target;
       this.entryReferenceWord = bestForward.location.startReferenceWord;
       this.midAyahConfirmed = false;
-      this.trimPending(bestForward.location.startHypothesisIndex);
+      this.trimPending(windowOffset + bestForward.location.startHypothesisIndex);
       return this.buildResult(bestForward.location, true, completed);
     }
 

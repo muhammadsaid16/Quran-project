@@ -276,12 +276,15 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
           isGhost = false;
         }
 
-        // Check if this word has an evaluated alignment status (Visual Review)
+        // Check if this word has an evaluated alignment status (Visual Review).
+        // Always prefer the surah-qualified key: ayah numbers repeat in every
+        // surah, so the bare `ayah:word` key would let a correct recitation of
+        // 112:1 light up 113:1 and 114:1 on the same page.
         const wordKeyFull = `${word.surahNumber}:${word.ayahNumber}:${word.wordIndex}`;
         const wordKeyAyah = `${word.ayahNumber}:${word.wordIndex}`;
         const evalStatus =
           wordStatusMap[wordKeyFull] ||
-          wordStatusMap[wordKeyAyah] ||
+          (word.surahNumber ? undefined : wordStatusMap[wordKeyAyah]) ||
           (word.ayahNumber ? undefined : wordStatusMap[`word:${word.wordIndex}`]);
 
         // Highlight classes based on evaluated status (Tarteel Style)

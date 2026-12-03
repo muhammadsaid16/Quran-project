@@ -74,6 +74,10 @@ export class DailyDueQueueManager {
       };
 
       if (card.state === State.New && card.reps === 0) {
+        // `limitNew: 0` explicitly asks for a due-only queue. New cards are
+        // created with `due = now`, so they also arrive through the
+        // `due <= asOfDate` query and must be dropped here too.
+        if (options.limitNew === 0) continue;
         rawNewCards.push(cardWithR);
       } else {
         // Due card must have due <= asOfDate
@@ -103,8 +107,8 @@ export class DailyDueQueueManager {
       ? sortedDue.slice(0, options.limitDue)
       : sortedDue;
 
-    const limitedNew = options.limitNew !== undefined && options.limitNew > 0
-      ? sortedNew.slice(0, options.limitNew)
+    const limitedNew = options.limitNew !== undefined
+      ? sortedNew.slice(0, Math.max(0, options.limitNew))
       : sortedNew;
 
     // Calculate average retrievability among due cards

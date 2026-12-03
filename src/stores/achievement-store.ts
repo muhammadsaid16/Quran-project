@@ -65,9 +65,13 @@ export const useAchievementStore = create<AchievementState>((set, get) => ({
       do {
         pendingRefreshRequested = false;
         const progress = await computeProgressFromDB();
-        const state = get();
+        // Read persisted unlocks, not just the in-memory slice. After a reload
+        // the store is empty until AchievementsView mounts; trusting it would
+        // re-stamp already-earned achievements with a new unlockedAt and queue
+        // duplicate celebrations.
+        const persisted = await db.achievements.toArray();
         const evaluations = evaluateAchievements(progress);
-        const existingIds = new Set(state.unlocked.map((u) => u.achievementId));
+        const existingIds = new Set(persisted.map((u) => u.achievementId));
         const newlyUnlocked = evaluations.filter(
           (e) => e.unlocked && !existingIds.has(e.definition.id)
         );
@@ -94,18 +98,16 @@ export const useAchievementStore = create<AchievementState>((set, get) => ({
             isNew: true,
           }));
           set((s) => {
-            const currentIds = new Set(s.unlocked.map((u) => u.achievementId));
-            const uniqueRecords = newRecords.filter((r) => !currentIds.has(r.achievementId));
             const currentNotifIds = new Set(s.notifications.map((n) => n.id));
             const uniqueNotifs = newNotifications.filter((n) => !currentNotifIds.has(n.id));
             return {
-              unlocked: [...s.unlocked, ...uniqueRecords],
+              unlocked: [...persisted, ...newRecords],
               evaluations,
               notifications: [...uniqueNotifs, ...s.notifications],
             };
           });
         } else {
-          set({ evaluations });
+          set({ unlocked: persisted, evaluations });
         }
       } while (pendingRefreshRequested);
     })().finally(() => {

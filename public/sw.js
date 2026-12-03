@@ -21,8 +21,19 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(PRECACHE_ASSETS);
-    }).then(() => self.skipWaiting())
+    })
+    // NOTE: no skipWaiting() here. Activating a new SW immediately would let
+    // activate() delete the cache the still-open pages are running from.
+    // The page asks for activation explicitly (see the message handler) once
+    // it is ready to reload into the new build.
   );
+});
+
+// Explicit opt-in from the page: activate the waiting worker now.
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -45,8 +56,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Allow browser to fetch large model chunks directly without Service Worker stream cloning overhead
+  // Large model chunks: do not put them through the SW stream-cloning path
+  // while they are first downloaded, but DO serve them from Cache Storage when
+  // they are already cached. The offline installer stores these chunks, and
+  // without this the cached bytes could never satisfy an offline request.
   if (url.origin === self.origin && url.pathname.startsWith('/models/zipformer_parts/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request))
+    );
     return;
   }
 
@@ -84,7 +101,14 @@ self.addEventListener('fetch', (event) => {
       caches.match(request).then((cachedResponse) => {
         if (cachedResponse) return cachedResponse;
         return fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
+          // Cross-origin media/audio requested by an <audio> element is
+          // no-cors, so a successful response is OPAQUE with status 0 — not
+          // 200. Cache it too, otherwise word-by-word recitation audio can
+          // never be served offline.
+          const cacheable =
+            networkResponse &&
+            (networkResponse.status === 200 || networkResponse.type === 'opaque');
+          if (cacheable) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
           }
