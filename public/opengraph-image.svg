@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <pattern id="lattice" width="72" height="72" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 36H72M36 0V72" fill="none" stroke="#b69a5a" stroke-opacity=".075" stroke-width="1"/>
+      <circle cx="36" cy="36" r="5" fill="none" stroke="#b69a5a" stroke-opacity=".11" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="630" fill="#143f35"/>
+  <rect width="1200" height="630" fill="url(#lattice)"/>
+  <rect x="24" y="24" width="1152" height="582" rx="28" fill="none" stroke="#c3a765" stroke-opacity=".68" stroke-width="2"/>
+  <rect x="34" y="34" width="1132" height="562" rx="21" fill="none" stroke="#f4ead0" stroke-opacity=".15" stroke-width="1"/>
+
+  <g fill="none" stroke="#c3a765" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M205 516V269c0-117 86-202 195-229 109 27 195 112 195 229v247" stroke-opacity=".18" stroke-width="3"/>
+    <path d="M235 516V276c0-94 69-164 165-190 96 26 165 96 165 190v240" stroke-opacity=".46" stroke-width="2"/>
+    <path d="M286 516V282c0-68 46-119 114-145 68 26 114 77 114 145v234" stroke-opacity=".2" stroke-width="1.5"/>
+    <path d="M252 517h328" stroke-opacity=".72" stroke-width="3"/>
+  </g>
+
+  <circle cx="400" cy="317" r="86" fill="#1a5043" stroke="#c3a765" stroke-opacity=".88" stroke-width="2"/>
+  <circle cx="400" cy="317" r="72" fill="none" stroke="#c3a765" stroke-opacity=".33" stroke-width="1"/>
+  <path d="M340 354V310c0-37 26-64 60-76 34 12 60 39 60 76v44" fill="none" stroke="#dfc47f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M328 354h144" fill="none" stroke="#dfc47f" stroke-width="6" stroke-linecap="round"/>
+
+  <g fill="#e0c47e">
+    <circle cx="285" cy="204" r="4"/><circle cx="515" cy="204" r="4"/>
+    <circle cx="286" cy="457" r="4"/><circle cx="514" cy="457" r="4"/>
+  </g>
+
+  <g text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Noto Naskh Arabic, Noto Sans Arabic, sans-serif">
+    <text x="875" y="240" fill="#dfc47e" font-size="26" font-weight="600" letter-spacing="1">رفيق رحلة الحفظ</text>
+    <text x="875" y="338" fill="#fffaf0" font-size="72" font-weight="700">باب الإتقان</text>
+    <path d="M660 371h430" stroke="#c3a765" stroke-width="2"/>
+    <circle cx="644" cy="371" r="4" fill="#dfc47e"/>
+    <text x="875" y="430" fill="#f1eadb" font-size="29" font-weight="500">احفظ القرآن الكريم، وراجع محفوظك</text>
+    <text x="875" y="482" fill="#d8cfbb" font-size="24" font-weight="400">بالتسميع الصوتي وخطة مراجعة تناسب تقدمك</text>
+  </g>
+
+  <g fill="#d4c496" font-family="Noto Sans Arabic, sans-serif" font-size="19" text-anchor="middle">
+    <text x="893" y="548" direction="rtl" unicode-bidi="plaintext">مصحف الحفظ والاسترجاع الذكي</text>
+  </g>
+</svg>

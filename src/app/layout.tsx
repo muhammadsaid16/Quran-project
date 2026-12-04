@@ -4,9 +4,33 @@ import { Header } from '@/components/shell/Header';
 import { ServiceWorkerRegistrar } from '@/components/shell/ServiceWorkerRegistrar';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://quran-project.pages.dev',
+  ),
   title: 'باب الإتقان — مصحف الحفظ والاسترجاع الذكي',
   description:
-    'منصة حفظ واسترجاع وتثبيت القرآن الكريم بالاسترجاع النشط والتسميع الصوتي المباشر وخوارزمية FSRS',
+    'احفظ القرآن الكريم وراجع محفوظك بالتسميع الصوتي وجدول مراجعة يتكيف مع تقدمك.',
+  openGraph: {
+    type: 'website',
+    locale: 'ar_AR',
+    siteName: 'باب الإتقان',
+    title: 'باب الإتقان | حفظ القرآن ومراجعته',
+    description: 'احفظ القرآن الكريم وراجع محفوظك بالتسميع الصوتي وجدول مراجعة يتكيف مع تقدمك.',
+    images: [
+      {
+        url: '/opengraph-image.png',
+        width: 1200,
+        height: 630,
+        alt: 'باب الإتقان، منصة لحفظ القرآن الكريم ومراجعته بالتسميع الصوتي',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'باب الإتقان | حفظ القرآن ومراجعته',
+    description: 'احفظ القرآن الكريم وراجع محفوظك بالتسميع الصوتي وجدول مراجعة يتكيف مع تقدمك.',
+    images: ['/opengraph-image.png'],
+  },
   manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icons/icon-192x192.svg',
