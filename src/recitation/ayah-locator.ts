@@ -108,12 +108,11 @@ export class AyahLocator {
   /**
    * Called when the Mushaf moved to another page. The committed ayah belongs
    * to the old page, so the forward restriction has to be lifted — but the
-   * pending speech is kept, because the reciter is already reciting the first
-   * ayah of the new page.
+   * pending speech and active target are kept, because the reciter is already
+   * reciting the first ayah of the new page.
    */
   public onPageChanged(): void {
     this.committed = null;
-    this.active = null;
   }
 
   /**
@@ -165,12 +164,18 @@ export class AyahLocator {
         this.engine.getReferenceWords(activeKey).length - 1;
       if (
         activeScore.location.endReferenceWord === lastWordIndex &&
+        activeScore.location.reachedReferenceEnd === true &&
         windowOffset + activeScore.location.lastMatchedHypIndex < this.pending.length - 1
       ) {
         // The reciter finished this ayah and continued speaking.
         completed = true;
+        const result = this.buildResult(activeScore.location, false, completed);
         this.trimPending(windowOffset + activeScore.location.lastMatchedHypIndex + 1);
         this.committed = this.active;
+        // Commit exactly once. The remaining speech belongs to the next ayah;
+        // do not score it against, or repeatedly trim it for, the finished one.
+        this.active = null;
+        return result;
       }
     }
 
@@ -224,7 +229,7 @@ export class AyahLocator {
     let best: CandidateScore | null = null;
     for (const s of scored) {
       if (!allowed.has(s.target.verseKey)) continue;
-      if (s.coverage < MIN_COVERAGE) continue;
+      if (s.coverage < MIN_COVERAGE || s.location.alignedPhonemes < MIN_ACCEPT_SCORE) continue;
       if (!best || s.coverage > best.coverage) best = s;
     }
     return best;
@@ -232,7 +237,7 @@ export class AyahLocator {
 
   /** Removes the first `count` pending tokens. */
   private trimPending(count: number): void {
-    if (count <= 0 || count >= this.pending.length) return;
+    if (count <= 0) return;
     this.pending = this.pending.slice(count);
   }
 

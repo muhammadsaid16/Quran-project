@@ -132,6 +132,8 @@ export interface AyahLocation {
   lastMatchedHypIndex: number;
   /** Reference word the alignment ENDED on (-1 when nothing matched). */
   endReferenceWord: number;
+  /** Whether the alignment includes the final reference phoneme, not just its word. */
+  reachedReferenceEnd?: boolean;
   /** Reference word the alignment STARTED on (-1 when nothing matched). */
   startReferenceWord: number;
   /** Hypothesis tokens that fall inside the matched segment. */

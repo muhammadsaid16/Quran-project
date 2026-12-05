@@ -373,6 +373,7 @@ export class PhonemeAlignmentEngine {
         lastMatchedHypIndex: -1,
         startReferenceWord: -1,
         endReferenceWord: -1,
+        reachedReferenceEnd: false,
         coveredHypothesisTokens: 0,
         matchedWords: 0,
       };
@@ -469,6 +470,10 @@ export class PhonemeAlignmentEngine {
       lastMatchedHypIndex,
       startReferenceWord,
       endReferenceWord,
+      reachedReferenceEnd: local.steps.some(step =>
+        step.refIndex === refTokens.length - 1 &&
+        (step.op === 'match' || step.op === 'substitution')
+      ),
       coveredHypothesisTokens,
       matchedWords: matchedWordIndices.length,
     };
