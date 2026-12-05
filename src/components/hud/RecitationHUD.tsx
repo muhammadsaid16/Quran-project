@@ -63,8 +63,6 @@ export const RecitationHUD: React.FC = () => {
     recognitionConfidence,
     lastFsrsRating,
     isReviewOpen,
-    isSpotterOpen,
-    pendingAutoStart,
     isPauseExceeded,
     pauseDurationMs,
     evaluatedWords,
@@ -86,7 +84,6 @@ export const RecitationHUD: React.FC = () => {
     setIsReviewOpen,
     setPauseDurationMs,
     resetRecitation,
-    setPendingAutoStart,
   } = useRecitationStore();
 
   const {
@@ -314,7 +311,7 @@ export const RecitationHUD: React.FC = () => {
     const sharedAlignment = getSharedAlignmentEngine();
     alignmentEngineRef.current = sharedAlignment;
     locatorRef.current = new AyahLocator(sharedAlignment);
-    // The spotter shares this engine; both consumers await the same load.
+    // Reuse the shared recognition engine across recitation sessions.
     getReadyAlignmentEngine().catch(() => {});
 
     return () => {
@@ -703,20 +700,6 @@ export const RecitationHUD: React.FC = () => {
     }
   };
 
-  // The Ayah Spotter found the ayah and asked the HUD to continue from it:
-  // open the microphone once, right after the jump, so recitation starts at
-  // the located verse instead of the page's first ayah.
-  useEffect(() => {
-    if (!pendingAutoStart) return;
-    setPendingAutoStart(false);
-    if (!micActive && status !== 'listening' && status !== 'initializing') {
-      void toggleMic();
-    }
-    // `toggleMic` is intentionally excluded: it closes over live store state
-    // and re-running on every render would restart the microphone.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingAutoStart]);
-
   const handleFsrsRate = (rating: FSRSRating) => {
     void persistEvaluatedSession({ explicitRating: rating });
     setTimeout(() => {
@@ -739,9 +722,8 @@ export const RecitationHUD: React.FC = () => {
               ? { label: 'نحتاج محاولة أخرى', hint: 'تحقق من الميكروفون واتلُ بصوت مسموع' }
               : { label: 'جاهز للتسميع', hint: 'اضغط الميكروفون وابدأ من الآية المحددة' };
 
-  // Recitation HUD belongs strictly to the Mushaf view, and it steps aside
-  // while the Ayah Spotter owns the microphone.
-  if (activeView !== 'mushaf' || isSpotterOpen) {
+  // Recitation HUD belongs strictly to the Mushaf view.
+  if (activeView !== 'mushaf') {
     return null;
   }
 

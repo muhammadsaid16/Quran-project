@@ -14,13 +14,12 @@ import { formatHizbQuarter } from '@/data/mushaf-layout';
 import { MushafSpread } from './MushafSpread';
 import { RandomAyahTestView } from './RandomAyahTestView';
 import { RecitationHUD } from '@/components/hud/RecitationHUD';
-import { AyahSpotter } from './AyahSpotter';
 import { toArabicNumerals } from './AyahMarker';
 
 export const MushafViewer: React.FC = () => {
   const { currentPage, setCurrentPage, currentSurah, setCurrentSurah, setActiveView, theme, setTheme } = useSessionStore();
   const { mode, setMode, ghostTextLevel, recallSessionActive } = useActiveRecallStore();
-  const { isSpotterOpen, setSpotterOpen, micActive, status } = useRecitationStore();
+  const { micActive, status } = useRecitationStore();
   const setInstallModalOpen = usePWAStore(state => state.setInstallModalOpen);
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<'menu' | 'settings' | 'location'>('menu');
@@ -96,7 +95,6 @@ export const MushafViewer: React.FC = () => {
                 </select>
               </label>
               <p className="reader-setting-hint">أثناء التسميع، تتغير الصفحة تلقائيًا عندما تبدأ قراءة الصفحة التالية.</p>
-              <button className="reader-setting-action" disabled={navigationLocked} onClick={() => { setOpen(false); setSpotterOpen(true); }}>تحديد الموضع بالصوت</button>
               <DialogClose className="reader-setting-action reader-primary-action">بدء القراءة</DialogClose>
             </div>
           ) : (
@@ -121,7 +119,6 @@ export const MushafViewer: React.FC = () => {
         {mode === 'transition' ? <RandomAyahTestView /> : <MushafSpread isRecallModeActive={getGhostTierNumber(ghostTextLevel) > 0 || recallSessionActive} />}
       </div>
       {mode !== 'transition' && <RecitationHUD />}
-      {mode !== 'transition' && <AyahSpotter pageNumber={currentPage} open={isSpotterOpen} onClose={() => setSpotterOpen(false)} />}
     </div>
   );
 };
