@@ -92,7 +92,7 @@ export async function persistEvaluatedSession(
 
     const isUncertainVerdict = isAcousticUncertain && ayahRating !== 1;
     const errorPositions: ReviewLog['error_positions'] = ayahWords
-      .filter((w) => w.status !== 'correct')
+      .filter((w) => w.status === 'substitution' || w.status === 'repetition')
       .map((w) => ({
         word_index: w.wordIndex,
         expected: w.uthmaniText,
@@ -115,9 +115,9 @@ export async function persistEvaluatedSession(
       metadata: {
         recording_duration_ms: ayahDurationMs,
         alignment_confidence: ayahAccuracy,
-        error_count: stats.errorCount + (isUncertainVerdict ? stats.uncertain : 0),
+        error_count: stats.errorCount,
         error_positions: errorPositions,
-        result_status: isUncertainVerdict ? 'needs_review' : undefined,
+        result_status: isUncertainVerdict || stats.uncertain + stats.omissions > 0 ? 'needs_review' : undefined,
       },
     });
 
@@ -125,7 +125,8 @@ export async function persistEvaluatedSession(
       ayahRating >= 3 &&
       !isAcousticUncertain &&
       stats.recallAccuracy === 100 &&
-      stats.errorCount === 0;
+      stats.errorCount === 0 &&
+      stats.uncertain + stats.omissions === 0;
     if (ayahFlawless) {
       perfectAyahCount++;
     }

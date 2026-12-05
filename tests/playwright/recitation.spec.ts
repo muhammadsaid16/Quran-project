@@ -36,6 +36,20 @@ test('recognizes and evaluates a complete basmala through live audio capture', a
   await page.goto('/');
   await page.getByRole('button', { name: 'تخطي الجولة' }).click();
   await page.getByRole('navigation', { name: 'التنقل السريع' }).getByRole('button', { name: 'المصحف' }).click();
+  await page.evaluate(() => {
+    const state = window as typeof window & { blurredRecitationWords?: string[]; observedRecitationWords?: number };
+    state.blurredRecitationWords = [];
+    state.observedRecitationWords = 0;
+    const observer = new MutationObserver(() => {
+      for (const word of document.querySelectorAll<HTMLElement>('[data-ghost-state="visible"]')) {
+        state.observedRecitationWords!++;
+        if (getComputedStyle(word).filter !== 'none') {
+          state.blurredRecitationWords!.push(word.textContent ?? '');
+        }
+      }
+    });
+    observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style', 'class', 'data-ghost-state'] });
+  });
   await page.getByTestId('mic-toggle-btn').click();
   await expect(page.getByRole('button', { name: 'اختيار موضع القراءة', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'البحث عن سورة أو صفحة' })).toBeDisabled();
@@ -47,6 +61,12 @@ test('recognizes and evaluates a complete basmala through live audio capture', a
   await page.getByTestId('mic-toggle-btn').click();
   await expect(page.getByTestId('recitation-status-badge')).toContainText('متقن 100%', { timeout: 15_000 });
   await expect(page.getByText('تفاصيل مشكلة التسميع')).toHaveCount(0);
+  const reveal = await page.evaluate(() => {
+    const state = window as typeof window & { blurredRecitationWords?: string[]; observedRecitationWords?: number };
+    return { blurred: state.blurredRecitationWords, observed: state.observedRecitationWords };
+  });
+  expect(reveal.observed).toBeGreaterThan(0);
+  expect(reveal.blurred).toEqual([]);
   const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
   expect(widths[0]).toBeLessThanOrEqual(widths[1]);
 });

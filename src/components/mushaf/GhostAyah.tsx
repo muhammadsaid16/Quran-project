@@ -1,11 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { QuranWord } from '@/data/medina-pages';
 import { AyahMarker } from './AyahMarker';
 import { ayahStateKey } from '@/data/mushaf-layout';
-import { CRITICAL, runSpring, SpringHandle } from '@/lib/spring';
-import { useReducedMotion } from '@/hooks/useMediaQuery';
 import {
   useActiveRecallStore,
   getGhostTierNumber,
@@ -54,19 +52,6 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
 
   const [activeTooltipWordId, setActiveTooltipWordId] = useState<string | null>(null);
   const [playingWordId, setPlayingWordId] = useState<string | null>(null);
-  /**
-   * The concealment state of every word on the PREVIOUS render.
-   *
-   * It is captured after the render (never during it), so React's double
-   * render cannot consume the concealed -> visible transition before the
-   * materialize animation gets a chance to play.
-   */
-  const previousGhostState = useRef<Map<string, boolean>>(new Map());
-  /** The element of each word, so a reveal can animate it. */
-  const wordElements = useRef<Map<string, HTMLSpanElement>>(new Map());
-  /** The materialize spring of each word, so it can be interrupted. */
-  const materializeSprings = useRef<Map<string, SpringHandle>>(new Map());
-
   const handlePlayWordAudio = (word: QuranWord, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     if (playingWordId === word.id) {
@@ -98,7 +83,6 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
   }, [activeTooltipWordId]);
 
   const ghostTier = getGhostTierNumber(ghostTextLevel);
-  const reducedMotion = useReducedMotion();
 
   const lineRef = useRef<HTMLDivElement | null>(null);
 
@@ -157,67 +141,6 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
     : isShortLine
     ? 'gap-2.5 sm:gap-3 md:gap-4'
     : 'gap-1.5 sm:gap-2 md:gap-2.5';
-
-  // The concealment state of this render, published to the previous-render
-  // map after the render completes.
-  const ghostStateThisRender = new Map<string, boolean>();
-
-  useEffect(() => {
-    previousGhostState.current = ghostStateThisRender;
-  });
-
-  /**
-   * Materializes a word that has just been recited: it sharpens out of a blur
-   * and settles into place.
-   *
-   * The motion is driven by the spring engine rather than a CSS animation, so
-   * it can be interrupted, carries its velocity, and never leaves the word
-   * stranded mid-fade if the browser's animation timeline is throttled.
-   */
-  const materialize = useCallback((wordId: string) => {
-    const element = wordElements.current.get(wordId);
-    if (!element) return;
-
-    // A second reveal of the same word does not restart the animation.
-    if (materializeSprings.current.has(wordId)) return;
-
-    // Reduced motion is not the absence of feedback — the word simply
-    // appears, without sharpening out of a blur.
-    if (reducedMotion) return;
-
-    const handle = runSpring({
-      from: 0,
-      to: 1,
-      config: {
-        stiffness: (2 * Math.PI / CRITICAL.response) ** 2,
-        damping: 2 * CRITICAL.damping * Math.sqrt((2 * Math.PI / CRITICAL.response) ** 2),
-        mass: 1,
-      },
-      onUpdate: (progress) => {
-        element.style.opacity = String(progress);
-        element.style.filter = progress >= 1 ? '' : `blur(${(7 * (1 - progress)).toFixed(2)}px)`;
-        element.style.transform =
-          progress >= 1 ? '' : `scale(${(0.94 + 0.06 * progress).toFixed(3)})`;
-      },
-      onRest: () => {
-        element.style.opacity = '';
-        element.style.filter = '';
-        element.style.transform = '';
-        materializeSprings.current.delete(wordId);
-      },
-    });
-
-    materializeSprings.current.set(wordId, handle);
-  }, [reducedMotion]);
-
-  // Stop every animation when the line unmounts.
-  useEffect(() => {
-    const springs = materializeSprings.current;
-    return () => {
-      springs.forEach((spring) => spring.stop());
-      springs.clear();
-    };
-  }, []);
 
   return (
     <div
@@ -297,11 +220,8 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
           statusBadge = '';
           isVisible = true; // Always show during review
           isGhost = false;
-        } else if (evalStatus === 'omission') {
-          // Soft Rose/Red for Omissions (skipped words)
-          statusStyles =
-            'bg-red-500/15 text-red-900 dark:text-red-200 border-b-2 border-red-500 font-bold px-1.5 py-0.5 rounded shadow-sm';
-          statusBadge = 'كلمة منسية / لم تُقرأ ✗';
+        } else if (evalStatus === 'omission' || evalStatus === 'uncertain') {
+          // Recognition gaps carry no verdict or highlight on the reciter's memory.
           isVisible = true;
           isGhost = false;
         } else if (
@@ -314,21 +234,7 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
           statusBadge = 'تنبيه: راجع نطق الكلمة وحركاتها ⚠️';
           isVisible = true;
           isGhost = false;
-        } else if (evalStatus === 'uncertain') {
-          // Neutral Slate for Acoustic Uncertainty — Never falsely accuse user of error
-          statusStyles =
-            'bg-slate-500/15 text-slate-800 dark:text-slate-200 border-b-2 border-dashed border-slate-400 font-medium px-1.5 py-0.5 rounded shadow-sm';
-          statusBadge = 'غير مؤكد صوتياً (أعد التسميع بوضوح) ❓';
-          isVisible = true;
-          isGhost = false;
         }
-
-        // The word arrived: it was concealed a moment ago and is visible now.
-        // The materialize animation plays once, on that transition only.
-        const wasGhost = previousGhostState.current.get(word.id) ?? false;
-        const justRevealed = wasGhost && isVisible && !isGhost;
-        ghostStateThisRender.set(word.id, isGhost);
-        if (justRevealed) materialize(word.id);
 
         const isTooltipOpen = activeTooltipWordId === word.id;
 
@@ -354,13 +260,9 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
                 }
               }
             }}
-            ref={(el) => {
-              if (el) wordElements.current.set(word.id, el);
-              else wordElements.current.delete(word.id);
-            }}
             className={`relative font-uthmani select-none whitespace-nowrap leading-relaxed py-0.5 inline-flex items-center ${
               isGhost
-                ? 'opacity-0 transition-opacity duration-300'
+                ? 'opacity-0'
                 : 'transition-[background-color,color] duration-300'
             } ${
               word.text.includes('\u06DE') ? 'quran-ornament' : ''
@@ -410,15 +312,7 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
                   <>
                     <span className="text-[11px] font-normal text-mushaf-ink-muted">•</span>
                     <span
-                      className={
-                        evalStatus === 'correct'
-                          ? 'text-emerald-600'
-                          : evalStatus === 'omission'
-                          ? 'text-red-600 font-bold'
-                          : evalStatus === 'uncertain'
-                          ? 'text-slate-600 dark:text-slate-300'
-                          : 'text-amber-600'
-                      }
+                      className="text-amber-600"
                     >
                       {statusBadge}
                     </span>

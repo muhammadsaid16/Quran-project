@@ -648,7 +648,7 @@ export const RecitationHUD: React.FC = () => {
 
               // Record detected errors
               for (const word of alignResult.words) {
-                if (word.status !== 'correct') {
+                if (word.status === 'substitution' || word.status === 'repetition') {
                   useRecitationStore.getState().addDetectedError({
                     type: word.status,
                     descriptionAr: word.errorDetails || 'تعثر في التسميع',
@@ -776,7 +776,7 @@ export const RecitationHUD: React.FC = () => {
           <div className="reader-hud-status flex items-center gap-2 shrink-0">
             {status === 'completed' ? (
               <div data-testid="recitation-status-badge" className="flex items-center gap-1">
-                {reviewStats && ((recognitionConfidence !== null && recognitionConfidence < 65) || reviewStats.evaluatedWords === 0) ? (
+                {reviewStats && ((recognitionConfidence !== null && recognitionConfidence < 65) || reviewStats.evaluatedWords === 0 || (reviewStats.errorCount === 0 && reviewStats.uncertain + reviewStats.omissions > 0)) ? (
                   <button
                     onClick={() => setIsReviewOpen(true)}
                     className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 text-xs font-bold font-arabic px-3 py-1.5 rounded-full bg-slate-500/15 hover:bg-slate-500/25 transition-colors duration-150 cursor-pointer border border-slate-500/25 shadow-sm"

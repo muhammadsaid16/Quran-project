@@ -104,9 +104,9 @@ describe('Audit fixes — persistence, retention queue, rendering & PWA/WASM che
     expect(log1.recording_duration_ms).toBe(2000);
 
     // 1:2 gets ONLY its own errors (not copied onto 1:1)
-    expect(log2.error_count).toBe(2);
-    expect(log2.error_positions).toHaveLength(2);
-    expect(log2.error_positions.map((e) => e.error_type)).toEqual(['substitution', 'omission']);
+    expect(log2.error_count).toBe(1);
+    expect(log2.error_positions).toHaveLength(1);
+    expect(log2.error_positions.map((e) => e.error_type)).toEqual(['substitution']);
     expect(log2.rating).toBe(1);
     expect(log2.recording_duration_ms).toBe(2000);
 
@@ -121,6 +121,20 @@ describe('Audit fixes — persistence, retention queue, rendering & PWA/WASM che
     expect(logsAfterOverride.every((l) => l.rating === 3)).toBe(true);
     expect(useSessionStore.getState().todayRecitedCount).toBe(1);
     expect(useRecitationStore.getState().lastFsrsRating).toBe(3);
+  });
+
+  it('does not persist recognition gaps as forgetting or award a perfect recitation', async () => {
+    useRecitationStore.getState().setEvaluatedWords([
+      { surahNumber: 1, ayahNumber: 1, wordIndex: 0, uthmaniText: 'بسم', expectedPhonemes: 'b', detectedPhonemes: 'b', status: 'correct' },
+      { surahNumber: 1, ayahNumber: 1, wordIndex: 1, uthmaniText: 'الله', expectedPhonemes: 'l', detectedPhonemes: '', status: 'omission' },
+    ]);
+    await persistEvaluatedSession({ durationMs: 2000 });
+    const logs = await getDatabase().review_logs.toArray();
+    expect(logs).toHaveLength(1);
+    expect(logs[0].error_count).toBe(0);
+    expect(logs[0].error_positions).toEqual([]);
+    expect(logs[0].rating).toBe(3);
+    expect(logs[0].result_status).toBe('needs_review');
   });
 
   it('setRetentionQueue preserves currentAyah when preserveCurrentAyah is true', () => {
@@ -165,7 +179,9 @@ describe('Audit fixes — persistence, retention queue, rendering & PWA/WASM che
 
     const ghostCode = fs.readFileSync(path.join(root, 'src/components/mushaf/GhostAyah.tsx'), 'utf-8');
     expect(ghostCode).toContain("evalStatus === 'omission'");
-    expect(ghostCode).toContain('كلمة منسية / لم تُقرأ ✗');
+    expect(ghostCode).not.toContain('كلمة منسية');
+    expect(ghostCode).not.toContain('bg-red-500');
+    expect(ghostCode).toContain('bg-amber-500/20');
 
     const layoutCode = fs.readFileSync(path.join(root, 'src/app/layout.tsx'), 'utf-8');
     expect(layoutCode).toContain('/fonts/UthmanicHafs1_Ver09_fixed.woff2');

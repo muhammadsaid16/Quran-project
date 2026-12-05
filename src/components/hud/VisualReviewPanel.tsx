@@ -84,8 +84,9 @@ export const VisualReviewPanel: React.FC = () => {
     : rawSuggestion.label;
 
   const stumbleCount = stats.substitutions + stats.repetitions;
-  const isFlawless = !isAcousticUncertain && stats.recallAccuracy === 100 && stats.errorCount === 0;
-  const hasMinorStumbles = !isAcousticUncertain && stats.recallAccuracy >= 80 && !isFlawless;
+  const unverifiedCount = stats.uncertain + stats.omissions;
+  const isFlawless = unverifiedCount === 0 && !isAcousticUncertain && stats.recallAccuracy === 100 && stats.errorCount === 0;
+  const hasMinorStumbles = !isAcousticUncertain && stats.errorCount > 0 && stats.recallAccuracy >= 80 && !isFlawless;
 
   // Derive Reference Text
   const referenceText =
@@ -179,7 +180,7 @@ export const VisualReviewPanel: React.FC = () => {
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-100'
                   : hasMinorStumbles
                   ? 'bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-100'
-                  : 'bg-red-500/10 border-red-500/30 text-red-950 dark:text-red-100'
+                  : 'border-mushaf-border text-mushaf-ink dark:text-darkMushaf-ink'
               }`}
             >
               <div
@@ -188,7 +189,7 @@ export const VisualReviewPanel: React.FC = () => {
                     ? 'bg-emerald-600 text-white shadow-emerald-500/30'
                     : hasMinorStumbles
                     ? 'bg-amber-600 text-white shadow-amber-500/30'
-                    : 'bg-red-600 text-white shadow-red-500/30'
+                    : 'bg-mushaf-parchment text-mushaf-ink-muted'
                 }`}
               >
                 {isFlawless ? (
@@ -205,14 +206,14 @@ export const VisualReviewPanel: React.FC = () => {
                     ? 'ما شاء الله! تلاوة متقنة وتسميع سليم'
                     : hasMinorStumbles
                     ? 'تلاوة جيدة جداً مع ملاحظات بسيطة'
-                    : 'تحتاج الآية إلى تثبيت ومراجعة'}
+                    : stats.errorCount === 0 ? 'تعذر التحقق من بعض الكلمات' : 'راجع ملاحظات النطق'}
                 </h3>
                 <p className="text-xs text-mushaf-ink-muted dark:text-darkMushaf-ink-muted mt-0.5 font-arabic">
                   {isFlawless
                     ? 'تم استرجاع جميع كلمات الآية بالرسم والتشكيل السليم بنجاح.'
                     : hasMinorStumbles
                     ? 'راجع الكلمات المحددة أدناه لضبط مخارجها وتشكيلها.'
-                    : 'انتبه للكلمات المنسية أو المبدلة أدناه، وأعد المحاولة لتثبيت الحفظ.'}
+                    : 'التنبيهات الصفراء للكلمات التي تحتاج مراجعة النطق فقط؛ الكلمات غير الملتقطة لا تُحسب أخطاء.'}
                 </p>
               </div>
             </div>
@@ -267,27 +268,26 @@ export const VisualReviewPanel: React.FC = () => {
               </span>
             </div>
 
-            {/* Omissions Chip */}
             <div
-              data-testid="review-chip-omission"
-              className="p-2.5 sm:p-3 rounded-2xl bg-red-500/10 border border-red-500/25 text-center shadow-sm"
+              data-testid="review-chip-unverified"
+              className="p-2.5 sm:p-3 rounded-2xl border border-mushaf-border text-center"
             >
-              <span className="text-[11px] font-arabic text-red-800 dark:text-red-300 block font-semibold">
-                منسي / لم يُقرأ
+              <span className="text-[11px] font-arabic text-mushaf-ink-muted dark:text-darkMushaf-ink-muted block font-semibold">
+                تعذر التحقق
               </span>
-              <span className="font-arabic font-black text-lg sm:text-xl text-red-700 dark:text-red-300 mt-0.5 block">
-                {stats.omissions}
+              <span className="font-arabic font-black text-lg sm:text-xl text-mushaf-ink dark:text-darkMushaf-ink mt-0.5 block">
+                {unverifiedCount}
               </span>
             </div>
           </div>
 
-          {stats.uncertain > 0 && (
+          {unverifiedCount > 0 && (
             <div
               data-testid="review-uncertain-note"
               className="px-3.5 py-2 rounded-xl bg-slate-500/10 border border-slate-500/20 text-xs font-arabic text-slate-700 dark:text-slate-300 flex items-center gap-2"
             >
               <HelpCircle className="w-4 h-4 text-slate-500 shrink-0" />
-              <span>{stats.uncertain} كلمة غير مؤكدة صوتياً — لم تُحسب كخطأ في التسميع.</span>
+              <span>{unverifiedCount} كلمة غير مؤكدة صوتياً — لم تُحسب كخطأ في التسميع.</span>
             </div>
           )}
 
@@ -299,10 +299,7 @@ export const VisualReviewPanel: React.FC = () => {
 
             <div className="p-4 rounded-2xl bg-white dark:bg-darkMushaf-card border border-mushaf-border/80 shadow-sm font-uthmani text-2xl sm:text-3xl leading-[2.6] text-center flex flex-wrap justify-center items-center gap-x-3 gap-y-4">
               {evaluatedWords.map((word, idx) => {
-                const isCorrect = word.status === 'correct';
-                const isOmission = word.status === 'omission';
                 const isStumble = word.status === 'substitution' || word.status === 'repetition';
-                const isUncertain = word.status === 'uncertain';
                 const detectedArabic = formatDetectedWord(word.detectedPhonemes);
 
                 return (
@@ -311,15 +308,9 @@ export const VisualReviewPanel: React.FC = () => {
                     data-testid={`evaluated-word-${word.wordIndex}`}
                     data-status={word.status}
                     className={`group relative inline-flex flex-col items-center px-3.5 py-1.5 rounded-2xl transition-all shadow-sm ${
-                      isCorrect
-                        ? 'bg-transparent text-mushaf-ink dark:text-darkMushaf-ink border border-transparent'
-                        : isOmission
-                        ? 'bg-red-500/15 text-red-950 dark:text-red-200 border border-red-500/40 line-through decoration-red-600 decoration-2'
-                        : isStumble
+                      isStumble
                         ? 'bg-amber-500/15 text-amber-950 dark:text-amber-200 border border-amber-500/40'
-                        : isUncertain
-                        ? 'bg-slate-500/15 text-slate-800 dark:text-slate-200 border border-dashed border-slate-400'
-                        : 'bg-mushaf-surface text-mushaf-ink-muted border border-mushaf-border'
+                        : 'bg-transparent text-mushaf-ink dark:text-darkMushaf-ink border border-transparent'
                     }`}
                   >
                     {/* Reference Word & Voice Pronunciation Button */}
@@ -371,25 +362,9 @@ export const VisualReviewPanel: React.FC = () => {
                     )}
 
                     {/* Status Label — only for errors and stumbles, never for correct words */}
-                    {!isCorrect && (
-                      <span
-                        className={`text-[10px] font-arabic font-bold mt-1 leading-none px-2 py-0.5 rounded-full ${
-                          isOmission
-                            ? 'text-red-700 dark:text-red-300 bg-red-500/10'
-                            : isStumble
-                            ? 'text-amber-800 dark:text-amber-300 bg-amber-500/10'
-                            : isUncertain
-                            ? 'text-slate-700 dark:text-slate-300 bg-slate-500/10'
-                            : 'text-mushaf-ink-muted'
-                        }`}
-                      >
-                        {isOmission
-                          ? '✗ منسي'
-                          : word.status === 'repetition'
-                          ? 'تعثر'
-                          : isUncertain
-                          ? '❓ غير مؤكد'
-                          : '⚠️ تبديل'}
+                    {isStumble && (
+                      <span className="text-[10px] font-arabic font-bold mt-1 leading-none px-2 py-0.5 rounded-full text-amber-800 dark:text-amber-300 bg-amber-500/10">
+                        {word.status === 'repetition' ? 'تعثر' : '⚠️ راجع النطق'}
                       </span>
                     )}
                   </div>
@@ -404,14 +379,14 @@ export const VisualReviewPanel: React.FC = () => {
                 <div>
                   <span className="font-bold block">ملاحظات دقة الاسترجاع:</span>
                   <span className="text-[11px] text-mushaf-ink-muted dark:text-darkMushaf-ink-muted block mt-0.5">
-                    الكلمات المميزة بالأحمر لم تُسمع من الذاكرة، والكلمات المميزة بالبرتقالي رُصد فيها اختلاف أو تعثر في الحركات والنطق.
+                    الكلمات المميزة بالأصفر رُصد فيها اختلاف أو تعثر في النطق. الكلمات التي لم يلتقطها المحرك لا تُحسب أخطاء.
                   </span>
                 </div>
               </div>
             ) : (
               <div className="mt-3.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-xs font-arabic text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>أحسنت! لم يتم رصد أي أخطاء استرجاع في هذه الآية الكريمة.</span>
+                <span>لم تُرصد ملاحظات نطق في الكلمات التي أمكن التحقق منها.</span>
               </div>
             )}
           </div>

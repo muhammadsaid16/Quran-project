@@ -123,7 +123,7 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
     expect(deriveSuggestedRating(stats).rating).toBe(4);
   });
 
-  it('Scenario 1c: real 1:1 fixture → no substitution false-positives; final partial omission is genuine', () => {
+  it('Scenario 1c: real 1:1 fixture → no substitution false-positives; unmatched ending does not accuse the reciter of forgetting', () => {
     const wavPath = path.join(projectRoot, 'fixtures', '001001_16k.wav');
     expect(fs.existsSync(wavPath)).toBe(true);
 
@@ -139,9 +139,9 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
 
     const stats = computeReviewStats(res.words);
     expect(stats.omissions).toBe(1);
-    expect(stats.errorCount).toBe(1);
-    expect(stats.recallAccuracy).toBe(75);
-    expect(deriveSuggestedRating(stats).rating).toBe(2);
+    expect(stats.errorCount).toBe(0);
+    expect(stats.recallAccuracy).toBe(100);
+    expect(deriveSuggestedRating(stats).rating).toBe(3);
   });
 
   it('Scenario 2: single consonant substitution → Hard (2), 75% recall', () => {
@@ -162,7 +162,7 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
     expect(label).toContain('صعب');
   });
 
-  it('Scenario 3: single word omission → Hard (2), 75% recall', () => {
+  it('Scenario 3: unmatched word → no error penalty, Good (3) pending verification', () => {
     // Skips ٱلرَّحْمَـٰنِ entirely
     const res = engine.alignAyah(
       '1:1',
@@ -172,9 +172,16 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
 
     const stats = computeReviewStats(res.words);
     expect(stats.omissions).toBe(1);
-    expect(stats.errorCount).toBe(1);
-    expect(stats.recallAccuracy).toBe(75);
-    expect(deriveSuggestedRating(stats).rating).toBe(2);
+    expect(stats.errorCount).toBe(0);
+    expect(stats.recallAccuracy).toBe(100);
+    expect(deriveSuggestedRating(stats).rating).toBe(3);
+  });
+
+  it('all unmatched words carry no forgetting verdict or error penalty', () => {
+    const stats = computeReviewStats([makeWord(0, 'omission'), makeWord(1, 'omission')]);
+    expect(stats.evaluatedWords).toBe(0);
+    expect(stats.errorCount).toBe(0);
+    expect(deriveSuggestedRating(stats).rating).toBe(3);
   });
 
   it('Scenario 4: single stray phoneme insertion → no fabricated word errors, Easy (4)', () => {
@@ -192,7 +199,7 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
     expect(deriveSuggestedRating(stats).rating).toBe(4);
   });
 
-  it('Scenario 5: compound repetition + omission → Again (1), 50% recall', () => {
+  it('Scenario 5: repetition plus unmatched word → only repetition counts', () => {
     // Stutter on بِسْمِ, then drop ٱلرَّحِيمِ
     const res = engine.alignAyah(
       '1:1',
@@ -205,8 +212,8 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
     expect(stats.repetitions).toBe(1);
     expect(stats.omissions).toBe(1);
     expect(stats.correct).toBe(2);
-    expect(stats.errorCount).toBe(2);
-    expect(stats.recallAccuracy).toBe(50);
+    expect(stats.errorCount).toBe(1);
+    expect(stats.recallAccuracy).toBe(67);
 
     const { rating, label } = deriveSuggestedRating(stats);
     expect(rating).toBe(1);
@@ -269,7 +276,7 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
     expect(stats.evaluatedWords).toBe(3);
     expect(stats.errorCount).toBe(0);
     expect(stats.recallAccuracy).toBe(100);
-    expect(deriveSuggestedRating(stats).rating).toBe(4);
+    expect(deriveSuggestedRating(stats).rating).toBe(3);
     // Real low confidence is preserved for display; absence stays absent
     expect(words[3].confidence).toBe(40);
     expect(words[0].confidence).toBeUndefined();
@@ -321,11 +328,11 @@ describe('Visual Review Panel — honest stats, rating derivation & word boundar
     expect(
       stats.correct + stats.substitutions + stats.omissions + stats.repetitions + stats.uncertain
     ).toBe(stats.totalWords);
-    expect(stats.evaluatedWords).toBe(stats.totalWords - stats.uncertain);
-    expect(stats.errorCount).toBe(stats.substitutions + stats.omissions + stats.repetitions);
-    expect(stats.errorCount).toBe(3);
+    expect(stats.evaluatedWords).toBe(stats.totalWords - stats.uncertain - stats.omissions);
+    expect(stats.errorCount).toBe(stats.substitutions + stats.repetitions);
+    expect(stats.errorCount).toBe(2);
     expect(stats.recallAccuracy).toBe(Math.round((stats.correct / stats.evaluatedWords) * 100));
-    expect(stats.recallAccuracy).toBe(40);
+    expect(stats.recallAccuracy).toBe(50);
     expect(deriveSuggestedRating(stats).rating).toBe(1);
 
     const store = useRecitationStore.getState();

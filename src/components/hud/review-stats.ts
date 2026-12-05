@@ -8,9 +8,9 @@ export interface ReviewStats {
   omissions: number;
   repetitions: number;
   uncertain: number;
-  /** Words with a determinate outcome; uncertain words are excluded. */
+  /** Words with a determinate outcome; uncertain words and recognition gaps are excluded. */
   evaluatedWords: number;
-  /** Substitutions + omissions + repetitions. Uncertainty is never an error. */
+  /** Substitutions + repetitions. Uncertainty is never an error. */
   errorCount: number;
   /** 0-100, correct / evaluated words (100 when nothing could be evaluated). */
   recallAccuracy: number;
@@ -44,8 +44,9 @@ export function computeReviewStats(words: WordAlignmentResult[]): ReviewStats {
   }
 
   const totalWords = words.length;
-  const evaluatedWords = totalWords - uncertain;
-  const errorCount = substitutions + omissions + repetitions;
+  // A missing recognition match is not evidence that the reciter forgot a word.
+  const evaluatedWords = totalWords - uncertain - omissions;
+  const errorCount = substitutions + repetitions;
   const recallAccuracy =
     evaluatedWords > 0 ? Math.round((correct / evaluatedWords) * 100) : 100;
 
@@ -77,11 +78,14 @@ export function deriveSuggestedRating(stats: ReviewStats): SuggestedRating {
 
   const stumbles = stats.substitutions + stats.repetitions;
 
-  if (stats.omissions > 1 || stumbles > 2 || stats.recallAccuracy < 70) {
-    return { rating: 1, label: 'إعادة (Again): تعثر أو حذف متعدد' };
+  if (stumbles > 2 || stats.recallAccuracy < 70) {
+    return { rating: 1, label: 'إعادة (Again): تعثر متعدد' };
   }
-  if (stats.omissions === 1 || stumbles > 0 || stats.recallAccuracy < 90) {
+  if (stumbles > 0 || stats.recallAccuracy < 90) {
     return { rating: 2, label: 'صعب (Hard): تم الاسترجاع مع تعثر أو مساعدة' };
+  }
+  if (stats.uncertain + stats.omissions > 0) {
+    return { rating: 3, label: 'جيد (Good): الكلمات الملتقطة صحيحة — تعذر التحقق من باقي الكلمات' };
   }
   if (stats.recallAccuracy < 98) {
     return { rating: 3, label: 'جيد (Good): تسميع صحيح مع تردد طفيف' };
