@@ -23,7 +23,6 @@ export const MedinaPage: React.FC<MedinaPageProps> = ({
   const pageData: MedinaPageData =
     MEDINA_PAGES[pageNumber] || MEDINA_PAGES[2]; // Fallback to Al-Baqarah page 2
 
-  const arabicPageNum = toArabicNumerals(pageData.pageNumber);
   const arabicJuzNum = toArabicNumerals(pageData.juzNumber);
   const formattedQuarter = formatHizbQuarter(pageData.hizbQuarter);
 
@@ -154,18 +153,7 @@ export const MedinaPage: React.FC<MedinaPageProps> = ({
               </div>
             )}
 
-            {/* Bottom Page Margin: Medina Page Number & Navigation Bookmark */}
-            <div className="medina-footer flex items-center justify-between pt-3 mt-3 border-t border-mushaf-border/60 dark:border-darkMushaf-border text-xs sm:text-sm font-arabic text-mushaf-ink-muted dark:text-darkMushaf-ink-muted">
-              <span>{pageData.isRightPage ? 'صفحة يمنى' : 'صفحة يسرى'}</span>
-              <div className="flex items-center gap-2">
-                <span className="text-mushaf-gold dark:text-darkMushaf-gold font-bold">۞</span>
-                <span className="font-uthmani text-base sm:text-lg font-bold text-mushaf-ink dark:text-darkMushaf-ink">
-                  {arabicPageNum}
-                </span>
-                <span className="text-mushaf-gold dark:text-darkMushaf-gold font-bold">۞</span>
-              </div>
-              <span className="text-[11px] opacity-75">مصحف المدينة النبوية (١٥ سطرًا)</span>
-            </div>
+
 
           </div>
         </div>
