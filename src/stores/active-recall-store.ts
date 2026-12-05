@@ -57,8 +57,8 @@ export interface ActiveRecallState {
   revealedWordIndices: Record<number, number[]>; // ayahId -> array of revealed word indices
   /**
    * Anchor for "recited up to here": once the reciter locates an ayah by voice
-   * (or via the spotter), that ayah and every ayah before it in the same surah
-   * stay visible so subsequent ayahs remain concealed for active recall.
+   * its preceding ayahs stay visible. During recording the located ayah
+   * reveals word by word, and subsequent ayahs remain concealed.
    * Encoded with `ayahStateKey` (surah * 1000 + ayah).
    */
   revealFromKey: number | null;
@@ -192,12 +192,8 @@ export const useActiveRecallStore = create<ActiveRecallState>((set, get) => ({
       return {
         ghostTextLevel,
         acquisitionStep: nextStep,
-        // Deliberately no revealFromKey reset here: the HUD re-asserts the
-        // concealment level every time the microphone starts, and that used
-        // to wipe the "readable from the located ayah onwards" anchor the
-        // moment the reader pressed the mic — the ayahs after the located one
-        // went straight back to ghost text. Anchors are dropped explicitly
-        // through clearRevealAnchor() by the hide controls instead.
+        // Visibility controls preserve the located position. Starting a new
+        // recording or explicitly hiding the text clears the anchor separately.
       };
     }),
   cycleGhostTextLevel: () => {

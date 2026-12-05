@@ -98,6 +98,7 @@ export const RecitationHUD: React.FC = () => {
     revealedWordIndices,
     setCurrentAyah,
     clearRevealAnchor,
+    setRevealFromKey,
     nextRetentionCard,
     currentAyah,
     transitionTarget,
@@ -471,6 +472,7 @@ export const RecitationHUD: React.FC = () => {
                   if (target.surahNumber !== useSessionStore.getState().currentSurah) {
                     useSessionStore.getState().setCurrentSurah(target.surahNumber);
                   }
+                  setRevealFromKey(targetKey);
                   setCurrentAyah({
                     surahNumber: target.surahNumber,
                     surahNameArabic: surahNameFor(target.surahNumber),

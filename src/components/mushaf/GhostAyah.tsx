@@ -179,9 +179,12 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
 
         const isBeforeOrAtAnchor = isAyahAtOrBefore(ayahKey, revealFromKey);
 
-        const isAyahRevealed = !micActive && (
+        // Earlier ayahs become readable once speech locates the current one.
+        // The current ayah still reveals only spoken words while recording.
+        const isEarlierThanAnchor = revealFromKey !== null && ayahKey < revealFromKey;
+        const isAyahRevealed = isEarlierThanAnchor || (!micActive && (
           revealedAyahIds.includes(ayahKey) || isHintRevealed || isBeforeOrAtAnchor
-        );
+        ));
         const wordRevealed =
           revealedWordIndices[ayahKey]?.includes(word.wordIndex) ?? false;
 
