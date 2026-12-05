@@ -31,7 +31,6 @@ import {
   EyeOff,
   BookOpen,
   ChevronDown,
-  Mic,
 } from 'lucide-react';
 
 export const MushafViewer: React.FC = () => {
@@ -50,7 +49,7 @@ export const MushafViewer: React.FC = () => {
     resetHints,
   } = useActiveRecallStore();
 
-  const { isSpotterOpen, setSpotterOpen, micActive } = useRecitationStore();
+  const { isSpotterOpen, setSpotterOpen } = useRecitationStore();
 
   const [showAdvancedControls, setShowAdvancedControls] = React.useState(false);
 
@@ -301,20 +300,6 @@ export const MushafViewer: React.FC = () => {
             </div>
 
           </div>
-
-          {/* Voice Spotter: recite an ayah, jump to it */}
-          <button
-            type="button"
-            data-testid="ayah-spotter-open"
-            onClick={() => setSpotterOpen(true)}
-            disabled={micActive}
-            title="اتلُ أي آية من هذه الصفحة وسأحدد موضعها"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-mushaf-emerald/10 hover:bg-mushaf-emerald/20 border border-mushaf-emerald/40 text-mushaf-emerald dark:text-darkMushaf-emerald text-xs font-arabic font-bold transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <Mic className="w-4 h-4" />
-            <span>أين أنا؟</span>
-            <span className="text-[10px] font-normal opacity-75">قل آية وسأحددها</span>
-          </button>
 
           {/* Stepper Page Navigation Buttons (Zero character entry) */}
           <div data-testid="page-navigation-controls" className="flex items-center gap-1.5">
