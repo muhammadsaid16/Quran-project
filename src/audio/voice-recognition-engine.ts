@@ -215,42 +215,48 @@ export class VoiceRecognitionEngine {
           { length: CHUNKS_COUNT },
           (_, i) => `/models/zipformer_parts/chunk_${i}.bin`
         );
-        const chunkResponses = await Promise.all(
-          chunkUrls.map((url) =>
-            fetch(url).then((r) => {
-              const ct = r.headers.get('content-type') || '';
-              if (!r.ok || ct.includes('text/html')) {
-                throw new Error(`Chunk ${url} unavailable or returned HTML`);
-              }
-              return r.arrayBuffer();
-            })
-          )
-        );
-
-        const totalChunkBytes = chunkResponses.reduce((sum, c) => sum + c.byteLength, 0);
-        if (totalChunkBytes !== EXPECTED_MODEL_SIZE) {
-          throw new Error(
-            `Assembled model chunk size mismatch: expected ${EXPECTED_MODEL_SIZE}, got ${totalChunkBytes}`
-          );
-        }
-
-        // Concatenate chunks in memory
+        // Write streamed chunks into their final positions. Keeping five complete
+        // responses and then concatenating them doubled model memory on phones.
         const fullModel = new Uint8Array(EXPECTED_MODEL_SIZE);
-        let offset = 0;
-        for (const chunk of chunkResponses) {
-          fullModel.set(new Uint8Array(chunk), offset);
-          offset += chunk.byteLength;
-        }
-
-        if (offset === EXPECTED_MODEL_SIZE) {
-          if (typeof caches !== 'undefined') {
-            try {
-              const cache = await caches.open('quran-models-cache-v2');
-              await cache.put(MODEL_CACHE_KEY, new Response(fullModel.buffer));
-            } catch {}
+        const chunkSize = 15 * 1024 * 1024;
+        const downloads = await Promise.allSettled(chunkUrls.map(async (url, index) => {
+          const response = await fetch(url);
+          if (!response.ok || (response.headers.get('content-type') || '').includes('text/html')) {
+            throw new Error(`Chunk ${url} unavailable or returned HTML`);
           }
-          return fullModel.buffer;
+          const start = index * chunkSize;
+          const expected = Math.min(chunkSize, EXPECTED_MODEL_SIZE - start);
+          let received = 0;
+          const reader = response.body?.getReader();
+          if (!reader) throw new Error(`Chunk ${url} has no response body`);
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (received + value.length > expected) {
+                throw new Error(`Chunk ${url} exceeds its expected size`);
+              }
+              fullModel.set(value, start + received);
+              received += value.length;
+            }
+          } finally {
+            await reader.cancel().catch(() => {});
+            reader.releaseLock();
+          }
+          if (received !== expected) {
+            throw new Error(`Chunk ${url} size mismatch: expected ${expected}, got ${received}`);
+          }
+        }));
+        const failed = downloads.find(result => result.status === 'rejected');
+        if (failed?.status === 'rejected') throw failed.reason;
+
+        if (typeof caches !== 'undefined') {
+          try {
+            const cache = await caches.open('quran-models-cache-v2');
+            await cache.put(MODEL_CACHE_KEY, new Response(fullModel.buffer));
+          } catch {}
         }
+        return fullModel.buffer;
       } catch (err) {
         console.warn('Self-hosted chunk fetch failed, trying local un-split or CDN fallback:', err);
       }
@@ -506,6 +512,9 @@ export class VoiceRecognitionEngine {
       };
 
       source.connect(this.workletNode);
+      // Keep the graph connected to an output so mobile browsers render it.
+      // The capture processor writes silence to its output: no microphone echo.
+      this.workletNode.connect(this.audioContext.destination);
     } catch (err) {
       this.cleanupAudioResources();
       this.setStatus('error');
@@ -527,9 +536,22 @@ export class VoiceRecognitionEngine {
 
     // Flush and stop worklet
     if (this.workletNode) {
-      this.workletNode.port.postMessage({ type: 'stop' });
-      this.workletNode.disconnect();
-      this.workletNode = null;
+      const node = this.workletNode;
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          clearTimeout(timeout);
+          node.port.removeEventListener('message', onMessage);
+          resolve();
+        };
+        const onMessage = (event: MessageEvent) => {
+          if (event.data?.type === 'stopped') finish();
+        };
+        const timeout = setTimeout(finish, 1000);
+        node.port.addEventListener('message', onMessage);
+        node.port.postMessage({ type: 'stop' });
+      });
+      node.disconnect();
+      if (this.workletNode === node) this.workletNode = null;
     }
 
     // Stop microphone tracks

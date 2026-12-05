@@ -365,6 +365,9 @@ export const RecitationHUD: React.FC = () => {
 
   const toggleMic = async () => {
     if (!micActive) {
+      if (useRecitationStore.getState().status === 'initializing') return;
+      setStatus('initializing');
+      setErrorMessage(null);
       let stream: MediaStream | null = null;
       try {
         // 1. Immediately request microphone access directly in the user click gesture
@@ -377,10 +380,10 @@ export const RecitationHUD: React.FC = () => {
               channelCount: 1,
               echoCancellation: true,
               noiseSuppression: true,
-            autoGainControl: true,
-          },
-        });
-      }
+              autoGainControl: true,
+            },
+          });
+        }
       } catch (err: unknown) {
         console.error('Microphone permission error:', err);
         const errObj = err as { name?: string };
@@ -541,7 +544,8 @@ export const RecitationHUD: React.FC = () => {
           stream.getTracks().forEach((track) => track.stop());
         }
         console.error('Recitation engine startup error:', err);
-        setErrorMessage('تعذر تهيئة محرك التسميع. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+        const detail = err instanceof Error ? err.message : String(err);
+        setErrorMessage(`تعذر تشغيل محرك التسميع: ${detail}`);
         setStatus('error');
         setMicActive(false);
       }
@@ -770,6 +774,12 @@ export const RecitationHUD: React.FC = () => {
         className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-fit max-w-[calc(100vw-1rem)] px-1 transition-[transform,opacity] duration-300 lg:bottom-6"
         dir="rtl"
       >
+        {errorMessage && (
+          <details className="mb-2 max-w-sm rounded-2xl border border-rose-500/30 bg-mushaf-surface p-3 text-xs text-rose-800 dark:bg-darkMushaf-surface dark:text-rose-200">
+            <summary className="cursor-pointer font-bold">تفاصيل مشكلة التسميع</summary>
+            <p className="mt-2 break-words" role="alert">{errorMessage}</p>
+          </details>
+        )}
         <div className="mushaf-material flex w-full flex-wrap items-center justify-center gap-2 rounded-[22px] border border-mushaf-gold/50 bg-white/90 px-2 py-2 shadow-[0_12px_40px_-6px_rgba(0,0,0,0.22)] backdrop-blur-2xl backdrop-saturate-150 dark:border-darkMushaf-gold/40 dark:bg-[#1a201c]/90 sm:w-fit sm:flex-nowrap sm:gap-3 sm:rounded-full sm:px-4">
 
           <div className="sr-only" role="status" aria-live="polite">

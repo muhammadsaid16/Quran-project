@@ -41,6 +41,7 @@ class AudioCaptureProcessor extends AudioWorkletProcessor {
       } else if (data.type === 'stop') {
         this.flushPartialChunk();
         this.isRecording = false;
+        this.port.postMessage({ type: 'stopped' });
       }
     };
   }
