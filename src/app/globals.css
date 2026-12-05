@@ -418,3 +418,16 @@ main:has(.reader-shell) { padding-bottom: 0; }
 .reader-icon-button svg { width: 24px; height: 24px; flex-shrink: 0; }
 .reader-hud-tools button:focus-visible, .reader-hud-mic button:focus-visible { outline: 2px solid var(--app-gold); outline-offset: 4px; }
 .reader-hud [data-testid="mic-toggle-btn"] { background-color: var(--color-mushaf-emerald); }
+
+/* Recitation results: a plain-language verdict and one next step. */
+.recitation-result-summary { text-align: center; padding-block: 8px 24px; }
+.recitation-result-icon { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto 16px; border-radius: 50%; background: var(--app-background); color: var(--app-emerald); }
+.recitation-result-summary[data-result="unclear"] .recitation-result-icon { color: var(--app-muted); }
+.recitation-result-summary h3 { margin-bottom: 12px; font-size: 24px; line-height: 1.5; font-weight: 700; }
+.recitation-result-summary p, .recitation-result-advice p { color: var(--app-muted); font-size: 16px; line-height: 1.8; }
+.recitation-result-advice { padding-block: 20px; border-top: 1px solid var(--app-border); }
+.recitation-result-advice h4 { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.recitation-result-actions { display: grid; gap: 8px; }
+.recitation-result-actions button { justify-content: center; }
+.recitation-result-actions button:disabled { opacity: .6; cursor: wait; }
+.recitation-result-error { margin-bottom: 16px; color: var(--app-ink); font-size: 14px; }

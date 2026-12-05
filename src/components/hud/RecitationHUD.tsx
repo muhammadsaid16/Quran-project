@@ -883,7 +883,7 @@ export const RecitationHUD: React.FC = () => {
           {/* Left Flank: Toggle Concealment, Waveform or Next Ayah */}
           <div className="reader-hud-tools flex items-center gap-1.5 shrink-0">
             {status !== 'completed' && (
-              <button className="reader-review-button" disabled={evaluatedWords.length === 0} onClick={() => setIsReviewOpen(true)} aria-label="عرض مراجعة التسميع">
+              <button className="reader-review-button" disabled={evaluatedWords.length === 0} onClick={() => setIsReviewOpen(true)} aria-label="عرض نتيجة التسميع">
                 <BookOpen className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
@@ -901,7 +901,7 @@ export const RecitationHUD: React.FC = () => {
                   data-testid="open-visual-review-btn"
                   onClick={() => setIsReviewOpen(true)}
                   className="p-1.5 rounded-full bg-mushaf-parchment dark:bg-darkMushaf-surface hover:bg-mushaf-gold/20 text-mushaf-ink border border-mushaf-border/80 transition-[transform,background-color,box-shadow] duration-150 hover:scale-105 active:scale-95 shadow-sm"
-                  title="عرض المراجعة والتفاصيل"
+                  title="عرض نتيجة التسميع"
                 >
                   <Sparkles className="w-4 h-4 text-mushaf-gold" />
                 </button>
