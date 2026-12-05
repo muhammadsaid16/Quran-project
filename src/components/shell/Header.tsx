@@ -78,6 +78,10 @@ export const Header: React.FC = () => {
       <Sun className="h-[18px] w-[18px] text-amber-500" aria-hidden="true" />
     );
 
+  if (activeView === 'mushaf') {
+    return <InstallOfflineModal isOpen={isInstallModalOpen} onClose={() => setInstallModalOpen(false)} />;
+  }
+
   return (
     <header className="app-header sticky top-0 z-50 w-full border-b backdrop-blur-xl" dir="rtl">
       <div className="mx-auto flex h-[var(--header-height)] max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-8">

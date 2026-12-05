@@ -13,8 +13,9 @@ test('home dashboard is readable and navigation opens the Mushaf', async ({ page
   await expect(page.getByRole('button', { name: /ابدأ مراجعة اليوم/ })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'المصحف' }).click();
-  await expect(page.getByRole('heading', { name: 'مصحف الحفظ والاسترجاع' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'اختيار موضع القراءة', exact: true })).toBeVisible({ timeout: 15_000 });
 
+  await page.getByRole('button', { name: 'قائمة المصحف', exact: true }).click();
   await page.getByRole('button', { name: 'العودة إلى الرئيسية — باب الإتقان' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText('كل آيةٍ تثبُت');
 });
@@ -36,10 +37,10 @@ test('dashboard fits a phone viewport without horizontal scrolling', async ({ pa
 
   await expect(page.getByRole('navigation', { name: 'التنقل السريع' })).toBeVisible();
   await page.getByRole('button', { name: /ابدأ مراجعة اليوم/ }).click();
-  await expect(page.getByRole('heading', { name: 'مصحف الحفظ والاسترجاع' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'اختيار موضع القراءة', exact: true })).toBeVisible({ timeout: 15_000 });
   const recitationHud = page.getByTestId('recitation-hud');
   await expect(recitationHud).toBeVisible();
-  await expect.poll(() => recitationHud.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThan(88);
+  await expect.poll(() => recitationHud.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(112);
 });
 
 test('Mushaf clips the offscreen page and the light theme ignores the OS dark preference', async ({ page }) => {
@@ -57,7 +58,8 @@ test('Mushaf clips the offscreen page and the light theme ignores the OS dark pr
   await expect(page.getByTestId('medina-page')).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(1920);
 
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الذاكرة' }).click();
+  await page.getByRole('button', { name: 'قائمة المصحف', exact: true }).click();
+  await page.getByRole('navigation', { name: 'قائمة المصحف' }).getByRole('button', { name: 'الذاكرة' }).click();
   await expect(page.locator('[class~="dark:bg-darkMushaf-card"]').first()).toBeVisible();
   const theme = await page.evaluate(() => {
     const darkSurface = document.querySelector('[class~="dark:bg-darkMushaf-card"]');

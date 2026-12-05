@@ -48,6 +48,7 @@ import {
   ChevronUp,
   ArrowLeft,
   Loader2,
+  BookOpen,
 } from 'lucide-react';
 
 export const RecitationHUD: React.FC = () => {
@@ -99,7 +100,6 @@ export const RecitationHUD: React.FC = () => {
     resetHints,
     revealedWordIndices,
     setCurrentAyah,
-    setRevealFromKey,
     clearRevealAnchor,
     nextRetentionCard,
     currentAyah,
@@ -409,11 +409,10 @@ export const RecitationHUD: React.FC = () => {
         setErrorMessage(null);
         if (mode === 'acquisition') {
           setAcquisitionStep('recite');
-          if (ghostTier === 0) {
-            setGhostTextLevel('level1_concealed');
-          }
         }
+        setGhostTextLevel('level1_concealed');
         clearEvaluatedWords();
+        clearRevealAnchor();
         resetHints();
         // CRUCIAL: Zero premature text revelation! Keep liveTranscript empty of unseen text
         setLiveTranscript('');
@@ -467,11 +466,9 @@ export const RecitationHUD: React.FC = () => {
                 }
 
                 if (result.changed) {
-                  // Locking onto an ayah keeps it and preceding ayahs in the same
-                  // surah visible while leaving subsequent ayahs concealed.
-                  setRevealFromKey(targetKey);
                   if (target.pageNumber !== livePage) {
                     advanceToPage(target.pageNumber);
+                    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'instant' }));
                     locatorRef.current?.onPageChanged();
                   }
                   if (target.surahNumber !== useSessionStore.getState().currentSurah) {
@@ -487,22 +484,7 @@ export const RecitationHUD: React.FC = () => {
                     textUthmani: '',
                   });
 
-                  // Smoothly scroll and highlight the located ayah on the page
-                  window.setTimeout(() => {
-                    const el = document.querySelector<HTMLElement>(
-                      `[data-testid="medina-page"][data-page-number="${target.pageNumber}"] ` +
-                        `[data-surah-number="${target.surahNumber}"][data-ayah-number="${target.ayahNumber}"]`
-                    );
-                    if (el) {
-                      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                      el.classList.remove('ayah-focus-pulse');
-                      void el.offsetWidth;
-                      el.classList.add('ayah-focus-pulse');
-                      window.setTimeout(() => {
-                        el.classList.remove('ayah-focus-pulse');
-                      }, 2600);
-                    }
-                  }, 80);
+
                 }
               }
             }
@@ -771,7 +753,7 @@ export const RecitationHUD: React.FC = () => {
       {/* Tarteel-Style Sleek Floating Action Island */}
       <div
         data-testid="recitation-hud"
-        className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-fit max-w-[calc(100vw-1rem)] px-1 transition-[transform,opacity] duration-300 lg:bottom-6"
+        className="reader-hud"
         dir="rtl"
       >
         {errorMessage && (
@@ -791,7 +773,7 @@ export const RecitationHUD: React.FC = () => {
           </div>
           
           {/* Right Flank: Current Ayah Context or Recitation Status */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="reader-hud-status flex items-center gap-2 shrink-0">
             {status === 'completed' ? (
               <div data-testid="recitation-status-badge" className="flex items-center gap-1">
                 {reviewStats && ((recognitionConfidence !== null && recognitionConfidence < 65) || reviewStats.evaluatedWords === 0) ? (
@@ -859,7 +841,7 @@ export const RecitationHUD: React.FC = () => {
           </div>
 
           {/* Center: Hero Microphone & Core Action */}
-          <div className="flex items-center justify-center shrink-0">
+          <div className="reader-hud-mic flex items-center justify-center shrink-0">
             {status === 'completed' ? (
               <div className="flex items-center gap-2">
                 <button
@@ -915,7 +897,12 @@ export const RecitationHUD: React.FC = () => {
           </div>
 
           {/* Left Flank: Toggle Concealment, Waveform or Next Ayah */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="reader-hud-tools flex items-center gap-1.5 shrink-0">
+            {status !== 'completed' && (
+              <button className="reader-review-button" disabled={evaluatedWords.length === 0} onClick={() => setIsReviewOpen(true)} aria-label="عرض مراجعة التسميع">
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             {status === 'completed' ? (
               <div className="flex items-center gap-1.5">
                 <button

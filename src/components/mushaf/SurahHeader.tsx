@@ -27,7 +27,7 @@ export const SurahHeader: React.FC<SurahHeaderProps> = ({
 
   return (
     <div
-      className="my-2 sm:my-3 w-full relative overflow-hidden rounded-md border-2 border-mushaf-gold/60 dark:border-darkMushaf-gold/50 bg-gradient-to-r from-mushaf-gold-light via-mushaf-surface to-mushaf-gold-light dark:from-darkMushaf-card dark:via-darkMushaf-surface dark:to-darkMushaf-card py-2 px-3 sm:px-4 shadow-sm select-none"
+      className="surah-heading my-2 sm:my-3 w-full relative overflow-hidden rounded-md border-2 border-mushaf-gold/60 dark:border-darkMushaf-gold/50 bg-gradient-to-r from-mushaf-gold-light via-mushaf-surface to-mushaf-gold-light dark:from-darkMushaf-card dark:via-darkMushaf-surface dark:to-darkMushaf-card py-2 px-3 sm:px-4 shadow-sm select-none"
       dir="rtl"
     >
       {/* Decorative inner border */}

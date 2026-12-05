@@ -73,8 +73,6 @@ const MIN_ACCEPT_SCORE = 3;
 const MIN_COVERAGE = 0.5;
 /** How much better a forward candidate must be before the active target is dropped. */
 const SWITCH_MARGIN = 0.15;
-/** Matched words needed to confirm that the reciter started mid-ayah. */
-const MID_AYAH_CONFIRMATION = 2;
 /** Speech tokens used for scoring (keeps the scan cheap and local). */
 const SCAN_WINDOW_TOKENS = 48;
 
@@ -92,10 +90,6 @@ export class AyahLocator {
   /** The ayah the reciter last finished — later switches may only go past it. */
   private committed: RecitationTarget | null = null;
   private revealed = new Set<string>();
-  /** Lowest reference word index the reciter entered the active ayah at. */
-  private entryReferenceWord = -1;
-  /** True once the mid-ayah start has been confirmed by enough matched words. */
-  private midAyahConfirmed = false;
 
   constructor(private engine: PhonemeAlignmentEngine) {}
 
@@ -105,8 +99,6 @@ export class AyahLocator {
     this.active = null;
     this.committed = null;
     this.revealed.clear();
-    this.entryReferenceWord = -1;
-    this.midAyahConfirmed = false;
   }
 
   public getActiveTarget(): RecitationTarget | null {
@@ -122,8 +114,6 @@ export class AyahLocator {
   public onPageChanged(): void {
     this.committed = null;
     this.active = null;
-    this.entryReferenceWord = -1;
-    this.midAyahConfirmed = false;
   }
 
   /**
@@ -160,8 +150,6 @@ export class AyahLocator {
       const best = this.bestOf(scored, this.forwardCandidates(candidates, null));
       if (!best || best.coverage < MIN_COVERAGE) return null;
       this.active = best.target;
-      this.entryReferenceWord = best.location.startReferenceWord;
-      this.midAyahConfirmed = false;
       // Drop the speech that belongs to an earlier ayah.
       this.trimPending(windowOffset + best.location.startHypothesisIndex);
       return this.buildResult(best.location, true, false);
@@ -196,8 +184,6 @@ export class AyahLocator {
       bestForward.coverage > (activeScore?.coverage ?? 0) + SWITCH_MARGIN
     ) {
       this.active = bestForward.target;
-      this.entryReferenceWord = bestForward.location.startReferenceWord;
-      this.midAyahConfirmed = false;
       this.trimPending(windowOffset + bestForward.location.startHypothesisIndex);
       return this.buildResult(bestForward.location, true, completed);
     }
@@ -270,9 +256,8 @@ export class AyahLocator {
    * Translates the matched reference words into page word indices (the index
    * space the Mushaf renderer uses) and returns the ones not revealed yet.
    *
-   * When the reciter started MID-ayah (not at the first word), the whole rest
-   * of the ayah is revealed once the start has been confirmed: the reciter is
-   * already inside the ayah, so the text from there on must be visible.
+   * Starting mid-ayah reveals only the words aligned to the speech; words
+   * before and after the spoken fragment remain concealed.
    */
   private resolveRevealIndices(
     target: RecitationTarget,
@@ -299,23 +284,6 @@ export class AyahLocator {
       indices.push(pageIndex);
     }
 
-    // 2. A confirmed mid-ayah start reveals the remainder of that ayah.
-    const entry = this.entryReferenceWord;
-    if (
-      entry > 0 &&
-      !this.midAyahConfirmed &&
-      location.alignedWordIndices.length >= MID_AYAH_CONFIRMATION
-    ) {
-      this.midAyahConfirmed = true;
-      for (let refIndex = entry; refIndex < referenceWords.length; refIndex++) {
-        const pageIndex = indexMap[refIndex];
-        if (pageIndex === undefined || pageIndex < 0) continue;
-        const key = `${verseKey}:${pageIndex}`;
-        if (this.revealed.has(key)) continue;
-        this.revealed.add(key);
-        indices.push(pageIndex);
-      }
-    }
 
     return indices;
   }

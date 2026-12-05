@@ -129,6 +129,17 @@ describe('AyahLocator — Tarteel-style recitation tracking', () => {
     // The Basmala (1:1) must stay concealed
     expect(revealed.has(0)).toBe(false);
     expect(revealed.has(1)).toBe(false);
+    expect(revealed.has(7)).toBe(false);
+    expect(revealed.has(8)).toBe(false);
+  });
+
+  it('does not reveal the rest of the Basmala after only its first word', () => {
+    const locator = new AyahLocator(engine);
+    const revealed = new Set<number>();
+    for (const token of simulateSpeechFromWord(engine, '1:1', 0, 1)) {
+      locator.pushToken(token, pageTargets(1))?.revealPageWordIndices.forEach(index => revealed.add(index));
+    }
+    expect([...revealed]).toEqual([0]);
   });
 
   it('follows a continuous recitation across several ayahs on one page', async () => {

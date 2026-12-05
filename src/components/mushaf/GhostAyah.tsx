@@ -30,7 +30,7 @@ function getBaseFontSize(): number {
   if (w >= 1024) return 25;
   if (w >= 768) return 23;
   if (w >= 640) return 20;
-  return 17;
+  return 20;
 }
 
 export const GhostAyah: React.FC<GhostAyahProps> = ({
@@ -50,7 +50,7 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
   } = useActiveRecallStore();
 
   const { currentPage } = useSessionStore();
-  const { wordStatusMap, evaluatedWords } = useRecitationStore();
+  const { wordStatusMap, evaluatedWords, micActive } = useRecitationStore();
 
   const [activeTooltipWordId, setActiveTooltipWordId] = useState<string | null>(null);
   const [playingWordId, setPlayingWordId] = useState<string | null>(null);
@@ -232,6 +232,7 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
               ayahNumber={word.ayahNumber}
               size="sm"
               onClick={() => {
+                if (useRecitationStore.getState().micActive) return;
                 setCurrentAyah({
                   surahNumber: word.surahNumber,
                   surahNameArabic: '',
@@ -255,10 +256,9 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
 
         const isBeforeOrAtAnchor = isAyahAtOrBefore(ayahKey, revealFromKey);
 
-        const isAyahRevealed =
-          revealedAyahIds.includes(ayahKey) ||
-          isHintRevealed ||
-          isBeforeOrAtAnchor;
+        const isAyahRevealed = !micActive && (
+          revealedAyahIds.includes(ayahKey) || isHintRevealed || isBeforeOrAtAnchor
+        );
         const wordRevealed =
           revealedWordIndices[ayahKey]?.includes(word.wordIndex) ?? false;
 
@@ -342,6 +342,7 @@ export const GhostAyah: React.FC<GhostAyahProps> = ({
             data-eval-status={evalStatus || undefined}
             data-ghost-state={isGhost ? 'concealed' : 'visible'}
             onClick={(e) => {
+              if (micActive) return;
               if (evalStatus || isVisible) {
                 const nextOpen = isTooltipOpen ? null : word.id;
                 setActiveTooltipWordId(nextOpen);

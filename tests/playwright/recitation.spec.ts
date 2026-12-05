@@ -37,6 +37,8 @@ test('recognizes and evaluates a complete basmala through live audio capture', a
   await page.getByRole('button', { name: 'تخطي الجولة' }).click();
   await page.getByRole('navigation', { name: 'التنقل السريع' }).getByRole('button', { name: 'المصحف' }).click();
   await page.getByTestId('mic-toggle-btn').click();
+  await expect(page.getByRole('button', { name: 'اختيار موضع القراءة', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'البحث عن سورة أو صفحة' })).toBeDisabled();
   await page.waitForFunction(() => (
     window as typeof window & { recitationFixtureEnded?: boolean }
   ).recitationFixtureEnded, undefined, { timeout: 90_000 });
@@ -45,4 +47,6 @@ test('recognizes and evaluates a complete basmala through live audio capture', a
   await page.getByTestId('mic-toggle-btn').click();
   await expect(page.getByTestId('recitation-status-badge')).toContainText('متقن 100%', { timeout: 15_000 });
   await expect(page.getByText('تفاصيل مشكلة التسميع')).toHaveCount(0);
+  const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  expect(widths[0]).toBeLessThanOrEqual(widths[1]);
 });
