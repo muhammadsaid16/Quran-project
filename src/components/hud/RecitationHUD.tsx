@@ -377,11 +377,30 @@ export const RecitationHUD: React.FC = () => {
               channelCount: 1,
               echoCancellation: true,
               noiseSuppression: true,
-              autoGainControl: true,
-            },
-          });
+            autoGainControl: true,
+          },
+        });
+      }
+      } catch (err: unknown) {
+        console.error('Microphone permission error:', err);
+        const errObj = err as { name?: string };
+        let userFriendlyMsg = 'تعذر فتح الميكروفون. تحقق من صلاحية الموقع ثم أعد المحاولة.';
+        if (errObj?.name === 'NotAllowedError' || errObj?.name === 'PermissionDeniedError') {
+          userFriendlyMsg = 'اسمح للموقع باستخدام الميكروفون من إعدادات Chrome ثم أعد المحاولة.';
+        } else if (errObj?.name === 'NotFoundError' || errObj?.name === 'DevicesNotFoundError') {
+          userFriendlyMsg = 'لم يتم العثور على ميكروفون متاح على الجهاز.';
+        } else if (errObj?.name === 'NotReadableError' || errObj?.name === 'TrackStartError') {
+          userFriendlyMsg = 'الميكروفون مشغول من تطبيق آخر. أغلقه ثم أعد المحاولة.';
+        } else if (errObj?.name === 'SecurityError') {
+          userFriendlyMsg = 'يلزم فتح الموقع عبر اتصال آمن لاستخدام الميكروفون.';
         }
+        setErrorMessage(userFriendlyMsg);
+        setStatus('error');
+        setMicActive(false);
+        return;
+      }
 
+      try {
         setMicActive(true);
         setStatus('initializing');
         setErrorMessage(null);
@@ -521,17 +540,8 @@ export const RecitationHUD: React.FC = () => {
         if (stream) {
           stream.getTracks().forEach((track) => track.stop());
         }
-        console.error('Microphone capture error:', err);
-        const errObj = err as { name?: string; message?: string };
-        let userFriendlyMsg = 'تعذر الوصول إلى الميكروفون';
-        if (errObj?.name === 'NotAllowedError' || errObj?.name === 'PermissionDeniedError') {
-          userFriendlyMsg = 'تم رفض الإذن بالوصول للميكروفون. يُرجى السماح به من إعدادات المتصفح لبدء التسميع.';
-        } else if (errObj?.name === 'NotFoundError' || errObj?.name === 'DevicesNotFoundError') {
-          userFriendlyMsg = 'لم يتم العثور على ميكروفون متصل بجهازك. يُرجى التحقق من توصيل الميكروفون.';
-        } else if (errObj?.message) {
-          userFriendlyMsg = `تعذر الوصول إلى الميكروفون: ${errObj.message}`;
-        }
-        setErrorMessage(userFriendlyMsg);
+        console.error('Recitation engine startup error:', err);
+        setErrorMessage('تعذر تهيئة محرك التسميع. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
         setStatus('error');
         setMicActive(false);
       }
@@ -821,9 +831,10 @@ export const RecitationHUD: React.FC = () => {
                 <span>{status === 'processing' ? 'جاري تجهيز النتيجة' : 'جاري تقييم الكلمات'}</span>
               </div>
             ) : errorMessage ? (
-              <div data-testid="recitation-status-badge" className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-bold font-arabic border border-rose-500/30 shadow-sm max-w-[200px] sm:max-w-xs" title={errorMessage}>
+              <div data-testid="recitation-status-badge" aria-label={errorMessage} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-bold font-arabic border border-rose-500/30 shadow-sm max-w-[200px] sm:max-w-xs" title={errorMessage}>
                 <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                <span className="truncate">{errorMessage}</span>
+                <span className="truncate sm:hidden">تعذر التسميع</span>
+                <span className="hidden truncate sm:inline">{errorMessage}</span>
               </div>
             ) : (
               <span
