@@ -757,12 +757,12 @@ export const RecitationHUD: React.FC = () => {
       {/* Tarteel-Style Sleek Floating Action Island */}
       <div
         data-testid="recitation-hud"
-        className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-full max-w-[95vw] px-2 transition-[transform,opacity] duration-300 lg:bottom-6 lg:w-fit"
+        className="fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-fit max-w-[calc(100vw-1rem)] px-1 transition-[transform,opacity] duration-300 lg:bottom-6"
         dir="rtl"
       >
-        <div className="mushaf-material flex w-full flex-wrap items-center justify-center gap-3 rounded-[24px] border border-mushaf-gold/50 bg-white/85 px-3 py-2 shadow-[0_12px_40px_-6px_rgba(0,0,0,0.22)] backdrop-blur-2xl backdrop-saturate-150 dark:border-darkMushaf-gold/40 dark:bg-[#1a201c]/85 sm:w-fit sm:flex-nowrap sm:rounded-full sm:px-4">
+        <div className="mushaf-material flex w-full flex-wrap items-center justify-center gap-2 rounded-[22px] border border-mushaf-gold/50 bg-white/90 px-2 py-2 shadow-[0_12px_40px_-6px_rgba(0,0,0,0.22)] backdrop-blur-2xl backdrop-saturate-150 dark:border-darkMushaf-gold/40 dark:bg-[#1a201c]/90 sm:w-fit sm:flex-nowrap sm:gap-3 sm:rounded-full sm:px-4">
 
-          <div className="flex w-full items-center justify-between gap-3 border-b border-mushaf-border/60 pb-2 sm:hidden dark:border-darkMushaf-border" role="status" aria-live="polite">
+          <div className="sr-only" role="status" aria-live="polite">
             <div className="min-w-0">
               <p className="truncate text-xs font-extrabold text-mushaf-ink dark:text-darkMushaf-ink">{statusSummary.label}</p>
               <p className="truncate text-[10px] text-mushaf-ink-muted dark:text-darkMushaf-ink-muted">{statusSummary.hint}</p>
@@ -828,11 +828,11 @@ export const RecitationHUD: React.FC = () => {
             ) : (
               <span
                 data-testid="hud-mode-badge"
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-800 shadow-sm dark:bg-emerald-500/15 dark:text-emerald-200"
+                className="inline-flex max-w-[42vw] items-center gap-1.5 truncate rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 shadow-sm dark:bg-emerald-500/15 dark:text-emerald-200 sm:max-w-none sm:px-3 sm:text-xs"
                 title={statusSummary.hint}
               >
                 <span className="w-2 h-2 rounded-full bg-mushaf-emerald dark:bg-emerald-400 shadow-sm" />
-                <span>{statusSummary.label} · {targetSurahName} : {targetAyahNum}</span>
+                <span className="truncate">{statusSummary.label} · {targetSurahName} : {targetAyahNum}</span>
               </span>
             )}
           </div>
@@ -871,7 +871,7 @@ export const RecitationHUD: React.FC = () => {
                   data-testid="mic-toggle-btn"
                   onClick={toggleMic}
                   disabled={status === 'initializing'}
-                  className={`relative h-14 w-14 rounded-full text-white shadow-xl flex items-center justify-center transition-[transform,background-color,box-shadow] duration-150 hover:scale-105 active:scale-95 disabled:opacity-85 ${
+                  className={`relative h-12 w-12 rounded-full text-white shadow-xl flex items-center justify-center transition-[transform,background-color,box-shadow] duration-150 hover:scale-105 active:scale-95 disabled:opacity-85 sm:h-14 sm:w-14 ${
                     status === 'initializing'
                       ? 'bg-blue-600 shadow-blue-500/40 ring-4 ring-blue-500/25'
                       : micActive
@@ -946,7 +946,7 @@ export const RecitationHUD: React.FC = () => {
                     }
                   }
                 }}
-                className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-sm transition-[transform,background-color,box-shadow] duration-150 active:scale-95 ${
+                className={`flex min-h-11 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11px] font-bold shadow-sm transition-[transform,background-color,box-shadow] duration-150 active:scale-95 sm:px-3.5 sm:text-xs ${
                   ghostTier > 0
                     ? 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
                     : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 border-amber-500/30'
@@ -956,12 +956,12 @@ export const RecitationHUD: React.FC = () => {
                 {ghostTier > 0 ? (
                   <>
                     <Eye className="w-3.5 h-3.5 text-mushaf-emerald" />
-                    <span className="font-bold text-[11px]">إظهار النص</span>
+                    <span className="font-bold text-[10px] sm:text-[11px]">إظهار النص</span>
                   </>
                 ) : (
                   <>
                     <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                    <span className="font-bold text-[11px]">إخفاء النص</span>
+                    <span className="font-bold text-[10px] sm:text-[11px]">إخفاء النص</span>
                   </>
                 )}
               </button>

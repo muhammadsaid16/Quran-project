@@ -191,7 +191,7 @@ export const InstallOfflineModal: React.FC<InstallOfflineModalProps> = ({
               <div>
                 <div className="text-sm font-bold text-mushaf-ink dark:text-darkMushaf-ink flex items-center gap-2">
                   <span>تطبيق أندرويد المستقل (APK)</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-800 dark:text-emerald-300 font-bold">1.2 MB</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600/20 text-emerald-800 dark:text-emerald-300 font-bold">0.9 MB</span>
                 </div>
                 <p className="text-xs text-mushaf-ink-muted dark:text-darkMushaf-ink-muted mt-0.5">
                   ثبّت التطبيق كبرنامج أصلي على هاتفك يعمل بأعلى سرعة وتوافق دون الحاجة لمتجر Google Play.

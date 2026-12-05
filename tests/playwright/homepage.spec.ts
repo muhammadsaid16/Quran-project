@@ -37,6 +37,9 @@ test('dashboard fits a phone viewport without horizontal scrolling', async ({ pa
   await expect(page.getByRole('navigation', { name: 'التنقل السريع' })).toBeVisible();
   await page.getByRole('button', { name: /ابدأ مراجعة اليوم/ }).click();
   await expect(page.getByRole('heading', { name: 'مصحف الحفظ والاسترجاع' })).toBeVisible({ timeout: 15_000 });
+  const recitationHud = page.getByTestId('recitation-hud');
+  await expect(recitationHud).toBeVisible();
+  await expect.poll(() => recitationHud.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThan(88);
 });
 
 test('Mushaf clips the offscreen page and the light theme ignores the OS dark preference', async ({ page }) => {
