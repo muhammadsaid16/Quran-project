@@ -157,7 +157,7 @@ export const AchievementCelebrationModal: React.FC<AchievementCelebrationModalPr
   };
 
   const shareText = `الحمد لله! حققت وسام «${title}» (${tierLabel}) في منصة «باب الإتقان»: ${description} ✨ #باب_الإتقان #حفظ_القرآن`;
-  const shareUrl = typeof window !== 'undefined' ? window.location.origin : 'https://babalitqan.local';
+  const shareUrl = typeof window !== 'undefined' ? window.location.origin : 'https://quran-project-opal.vercel.app';
 
   const handleShareApp = (platform: 'whatsapp' | 'discord' | 'facebook' | 'twitter' | 'telegram') => {
     if (!isUnlocked) {

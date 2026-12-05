@@ -5,7 +5,7 @@ import { ServiceWorkerRegistrar } from '@/components/shell/ServiceWorkerRegistra
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://quran-project.pages.dev',
+    process.env.NEXT_PUBLIC_SITE_URL ?? 'https://quran-project-opal.vercel.app',
   ),
   title: 'باب الإتقان — مصحف الحفظ والاسترجاع الذكي',
   description:
